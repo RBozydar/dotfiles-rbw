@@ -12,6 +12,7 @@ QtObject {
     readonly property var audio: Audio
     readonly property var media: Media
     readonly property var connectivity: Connectivity
+    readonly property var codexUsageState: CodexUsage
     readonly property var systemStats: SystemStats
     readonly property var weather: Weather
     readonly property var homeAssistantAdapter: HomeAssistantAdapters.HomeAssistantAdapter {
@@ -33,6 +34,7 @@ QtObject {
             hasFocusedScreen: root.focusedScreen !== null,
             hasAudioSink: !!root.audio?.sink,
             networkConnected: !!root.connectivity?.networkConnected,
+            codexUsageAvailable: !!root.codexUsageState?.available,
             weatherAvailable: !!root.weather?.available,
             homeAssistantEnabled: !!root.homeAssistant?.enabled,
             homeAssistantConfigured: !!root.homeAssistant?.configured,

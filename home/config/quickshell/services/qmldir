@@ -2,6 +2,7 @@ module qs.services
 singleton Audio 1.0 Audio.qml
 singleton Brightness 1.0 Brightness.qml
 singleton Connectivity 1.0 Connectivity.qml
+singleton CodexUsage 1.0 CodexUsage.qml
 singleton Media 1.0 Media.qml
 singleton NightMode 1.0 NightMode.qml
 singleton Notifications 1.0 Notifications.qml

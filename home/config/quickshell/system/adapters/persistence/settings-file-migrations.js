@@ -105,6 +105,11 @@ function migrateSettingsConfigDocument(rawDocument) {
         migrated.integrations.launcherWallpaperEnabled = Boolean(
             migrated.launcherWallpaperIntegrationEnabled,
         );
+    if (
+        migrated.launcherFxIntegrationEnabled !== undefined &&
+        migrated.integrations.launcherFxEnabled === undefined
+    )
+        migrated.integrations.launcherFxEnabled = Boolean(migrated.launcherFxIntegrationEnabled);
 
     return migrated;
 }

@@ -47,6 +47,9 @@ function cloneSettingsConfigDocument(document) {
             launcherWallpaperEnabled: Boolean(
                 document.integrations && document.integrations.launcherWallpaperEnabled,
             ),
+            launcherFxEnabled: Boolean(
+                document.integrations && document.integrations.launcherFxEnabled,
+            ),
         },
     };
 }
@@ -635,6 +638,18 @@ function setLauncherWallpaperIntegrationEnabled(deps, store, enabled) {
         "settings.integrations.launcher_wallpaper.updated",
         "Launcher wallpaper integration is already enabled",
         "Launcher wallpaper integration is already disabled",
+    );
+}
+
+function setLauncherFxIntegrationEnabled(deps, store, enabled) {
+    return setIntegrationEnabled(
+        deps,
+        store,
+        "launcherFxEnabled",
+        enabled,
+        "settings.integrations.launcher_fx.updated",
+        "Launcher FX integration is already enabled",
+        "Launcher FX integration is already disabled",
     );
 }
 

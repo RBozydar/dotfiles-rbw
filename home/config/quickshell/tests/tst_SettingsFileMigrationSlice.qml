@@ -21,7 +21,8 @@ TestCase {
             "launcherEmojiIntegrationEnabled": true,
             "launcherClipboardIntegrationEnabled": false,
             "launcherFileSearchIntegrationEnabled": true,
-            "launcherWallpaperIntegrationEnabled": false
+            "launcherWallpaperIntegrationEnabled": false,
+            "launcherFxIntegrationEnabled": false
         });
         const validated = SettingsContracts.validateSettingsConfigDocument(migrated);
 
@@ -43,6 +44,7 @@ TestCase {
         compare(validated.integrations.launcherClipboardEnabled, false);
         compare(validated.integrations.launcherFileSearchEnabled, true);
         compare(validated.integrations.launcherWallpaperEnabled, false);
+        compare(validated.integrations.launcherFxEnabled, false);
     }
 
     function test_migrateSettingsStateDocument_promotes_legacy_flat_fields() {

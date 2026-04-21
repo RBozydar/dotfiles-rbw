@@ -104,6 +104,50 @@ def test_build_success_payload_maps_rpc_responses() -> None:
     }
 
 
+def test_build_success_payload_maps_jsonrpc_envelope_shape() -> None:
+    payload = probe.build_success_payload(
+        working_directory=Path("/tmp/example"),
+        account_response={
+            "id": 2,
+            "result": {
+                "account": {
+                    "type": "chatgpt",
+                    "email": "user@example.com",
+                    "planType": "plus",
+                },
+                "requiresOpenAIAuth": False,
+            },
+        },
+        rate_limits_response={
+            "id": 3,
+            "result": {
+                "rateLimits": {
+                    "primary": {
+                        "usedPercent": 12,
+                        "windowDurationMins": 300,
+                        "resetsAt": 1_776_060_900,
+                    },
+                    "secondary": {
+                        "usedPercent": 34,
+                        "windowDurationMins": 10_080,
+                        "resetsAt": 1_776_147_200,
+                    },
+                    "credits": {
+                        "hasCredits": False,
+                        "unlimited": False,
+                        "balance": "0",
+                    },
+                }
+            },
+        },
+    )
+
+    assert payload["ok"] is True
+    assert payload["account"]["account"]["email"] == "user@example.com"
+    assert payload["usage"]["weekly"]["usedPercent"] == 34.0
+    assert payload["credits"]["remaining"] == 0.0
+
+
 def test_build_success_payload_supports_api_key_account() -> None:
     payload = probe.build_success_payload(
         working_directory=Path("/tmp/example"),

@@ -48,7 +48,8 @@ TestCase {
                         "launcherEmojiEnabled": true,
                         "launcherClipboardEnabled": false,
                         "launcherFileSearchEnabled": true,
-                        "launcherWallpaperEnabled": false
+                        "launcherWallpaperEnabled": false,
+                        "launcherFxEnabled": false
                     }
                 }
             },
@@ -120,6 +121,7 @@ TestCase {
         compare(store.state.runtime.integrations.launcherClipboardEnabled, false);
         compare(store.state.runtime.integrations.launcherFileSearchEnabled, true);
         compare(store.state.runtime.integrations.launcherWallpaperEnabled, false);
+        compare(store.state.runtime.integrations.launcherFxEnabled, false);
         compare(store.state.runtime.wallpaper.historyEntryCount, 2);
         compare(store.state.runtime.wallpaper.currentHistoryIndex, 1);
         compare(store.state.runtime.wallpaper.currentPath, "/tmp/wallpapers/b.png");

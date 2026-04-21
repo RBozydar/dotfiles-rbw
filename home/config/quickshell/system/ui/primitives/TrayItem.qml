@@ -19,9 +19,14 @@ MouseArea {
         if (!root.item?.hasMenu)
             return;
 
-        const anchorX = root.x + Math.round(root.width / 2);
-        const anchorY = root.y + root.height + 8;
-        root.item.display(root.QsWindow.window, anchorX, anchorY);
+        const window = root.QsWindow.window;
+        if (!window)
+            return;
+
+        const localAnchorX = Math.round(root.width / 2);
+        const localAnchorY = root.height + 8;
+        const mapped = root.mapToItem(null, localAnchorX, localAnchorY);
+        root.item.display(window, Math.round(mapped.x), Math.round(mapped.y));
     }
 
     onClicked: mouse => {

@@ -122,4 +122,30 @@ TestCase {
         verify(enableHint !== null);
         verify(enableHint.action.indexOf("RBW_HOME_ASSISTANT_ENABLED=1") >= 0);
     }
+
+    function test_createOptionalIntegrationsHealthSnapshot_adds_enable_hint_for_disabled_fx() {
+        const report = OptionalIntegrationHealthUseCases.createOptionalIntegrationsHealthSnapshot({
+            integrations: [
+                {
+                    integrationId: "launcher.fx",
+                    kind: "adapter.search.fx_rates",
+                    enabled: false,
+                    available: false,
+                    ready: false,
+                    degraded: false,
+                    reasonCode: "integration_disabled",
+                    lastUpdatedAt: "2026-04-21T10:03:00.000Z",
+                    lastError: ""
+                }
+            ]
+        });
+        const fx = findIntegration(report, "launcher.fx");
+
+        verify(fx !== null);
+        compare(fx.status, "disabled");
+        compare(fx.severity, "info");
+        const enableHint = findHint(fx, "enable_integration");
+        verify(enableHint !== null);
+        verify(enableHint.action.indexOf("RBW_LAUNCHER_FX_ENABLED=1") >= 0);
+    }
 }

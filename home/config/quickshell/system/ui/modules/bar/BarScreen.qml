@@ -45,53 +45,88 @@ PanelWindow {
     }
 
     function anyPopoutTriggerHovered(): bool {
-        return centerCluster.weatherChip.hovered || centerCluster.clockChip.hovered || (rightCluster.mediaChip.visible && rightCluster.mediaChip.hovered) || (rightCluster.homeChip.visible && rightCluster.homeChip.hovered) || rightCluster.controlCenterHovered || rightCluster.resourcesChip.hovered || rightCluster.notificationChip.hovered;
+        return centerCluster.weatherChip.hovered || centerCluster.clockChip.hovered || (rightCluster.mediaChip.visible && rightCluster.mediaChip.hovered) || (rightCluster.homeChip.visible && rightCluster.homeChip.hovered) || rightCluster.controlCenterHovered || rightCluster.resourcesChip.hovered || rightCluster.codexChip.hovered || rightCluster.notificationChip.hovered;
+    }
+
+    property bool codexPopoutPinned: false
+
+    function toggleCodexPopout(): void {
+        const target = rightCluster.codexChip;
+        if (!target || !target.visible)
+            return;
+
+        if (root.codexPopoutPinned && popoutState.currentName === "codex") {
+            root.codexPopoutPinned = false;
+            popoutState.hide();
+            closePopoutCheck.restart();
+            return;
+        }
+
+        root.codexPopoutPinned = true;
+        closePopoutCheck.stop();
+        popoutState.show("codex", target, codexPopupContent, 360);
+        if (root.chromeBridge && root.chromeBridge.codexUsageState)
+            root.chromeBridge.codexUsageState.refresh();
     }
 
     function syncPopout(): void {
         if (root.shell.sessionOverlayOpen || root.shell.launcherOverlayOpen) {
+            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
             popoutState.clearAll();
             return;
         }
 
         if (centerCluster.weatherChip.hovered) {
+            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
             popoutState.show("weather", centerCluster.weatherChip, weatherPopupContent, 1040);
             return;
         }
 
         if (centerCluster.clockChip.hovered) {
+            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
             popoutState.show("calendar", centerCluster.clockChip, calendarPopupContent, 330);
             return;
         }
 
         if (rightCluster.mediaChip.visible && rightCluster.mediaChip.hovered) {
+            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
             popoutState.show("media", rightCluster.mediaChip, mediaPopupContent, 380);
             return;
         }
 
         if (rightCluster.homeChip.visible && rightCluster.homeChip.hovered) {
+            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
             popoutState.show("home-assistant", rightCluster.homeChip, homeAssistantPopupContent, 360);
             return;
         }
 
         if (rightCluster.controlCenterHovered) {
+            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
             popoutState.show("control-center", rightCluster.hoveredControlCenterTarget, controlCenterPopupContent, 344);
             return;
         }
 
         if (rightCluster.resourcesChip.hovered) {
+            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
             popoutState.show("resources", rightCluster.resourcesChip, resourcesPopupContent, 360);
             return;
         }
 
+        if (root.codexPopoutPinned || rightCluster.codexChip.hovered) {
+            closePopoutCheck.stop();
+            popoutState.show("codex", rightCluster.codexChip, codexPopupContent, 360);
+            return;
+        }
+
         if (rightCluster.notificationChip.hovered) {
+            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
             popoutState.show("notifications", rightCluster.notificationChip, notificationsPopupContent, 420);
             return;
@@ -239,6 +274,14 @@ PanelWindow {
             }
 
             Component {
+                id: codexPopupContent
+
+                BarPopouts.CodexUsagePopout {
+                    chromeBridge: root.chromeBridge
+                }
+            }
+
+            Component {
                 id: notificationsPopupContent
 
                 BarPopouts.NotificationsPopout {
@@ -301,6 +344,22 @@ PanelWindow {
 
                 function onHoveredChanged(): void {
                     root.syncPopout();
+                }
+            }
+
+            Connections {
+                target: rightCluster.codexChip
+
+                function onHoveredChanged(): void {
+                    root.syncPopout();
+                }
+            }
+
+            Connections {
+                target: rightCluster
+
+                function onCodexRequested(): void {
+                    root.toggleCodexPopout();
                 }
             }
 

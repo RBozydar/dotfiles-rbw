@@ -24,6 +24,56 @@ function normalizeEntry(rawEntry) {
     };
 }
 
+function commandBaseName(commandName) {
+    return trimString(commandName).split(/\s+/)[0] || "";
+}
+
+function iconForCommand(commandName) {
+    const base = lowercase(commandBaseName(commandName));
+    if (!base) return "utilities-terminal";
+
+    if (base === "git" || base === "gh" || base.indexOf("git-") === 0 || base.indexOf("git") === 0)
+        return "git";
+    if (
+        base === "python" ||
+        base === "python3" ||
+        base === "uv" ||
+        base === "pip" ||
+        base === "pip3" ||
+        base.indexOf("python") === 0
+    )
+        return "python";
+    if (
+        base === "node" ||
+        base === "npm" ||
+        base === "npx" ||
+        base === "yarn" ||
+        base === "pnpm" ||
+        base === "bun"
+    )
+        return "nodejs";
+    if (base === "docker" || base === "docker-compose") return "docker";
+    if (base === "cargo" || base === "rustc" || base === "rustup")
+        return "applications-development";
+    if (base === "firefox") return "firefox";
+    if (base === "chromium" || base === "google-chrome" || base === "brave-browser")
+        return "internet-web-browser";
+    if (
+        base === "code" ||
+        base === "codium" ||
+        base === "nvim" ||
+        base === "vim" ||
+        base === "emacs"
+    )
+        return "accessories-text-editor";
+    if (base === "hyprctl" || base === "systemctl" || base === "journalctl")
+        return "preferences-system";
+    if (base === "ls" || base === "fd" || base === "find" || base === "rg" || base === "grep")
+        return "system-search";
+
+    return "utilities-terminal";
+}
+
 function normalizeEntries(rawEntries) {
     if (!Array.isArray(rawEntries)) return [];
 
@@ -89,7 +139,7 @@ function toLauncherItem(entry, query) {
         title: entry.name,
         subtitle: entry.path,
         detail: "Executable command",
-        iconName: "utilities-terminal",
+        iconName: iconForCommand(entry.name),
         provider: "commands",
         score: scoreEntry(entry, query),
         action: {

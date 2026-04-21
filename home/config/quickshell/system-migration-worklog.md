@@ -1968,3 +1968,101 @@ Validation snapshot:
 
 - `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell lint`
 - `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell qmltest`
+
+### Launcher FX Conversion Integration (2026-04-21)
+
+- Delivered launcher FX provider slice under optional-integration architecture:
+    - added `FxRatesAdapter.qml` with cache-backed ECB rates loading, background
+      refresh, and launcher diagnostics (`integrationId: launcher.fx`).
+    - added `scripts/fetch-fx-rates-ecb.py` to fetch and normalize ECB daily
+      XML into `shell.fx.rates` JSON.
+    - wired launcher provider routing + aliases:
+      default query path plus command route aliases
+      `>fx`, `>currency`, `>forex`.
+    - delivered launcher query behavior:
+      `PLN to EUR` and `5 PLN to EUR` produce high-priority conversion items
+      with clipboard-copy actions.
+- Delivered settings/control-plane + diagnostics integration:
+    - added persisted integration toggle:
+      `integrations.launcherFxEnabled` with env override
+      `RBW_LAUNCHER_FX_ENABLED`.
+    - added settings IPC commands:
+      `settings.integrations.launcher.fx.enable` and
+      `settings.integrations.launcher.fx.disable`.
+    - added optional integration health mapping for `launcher.fx` in
+      `integrations.health`.
+- Regression surfaced/fixed during verification:
+    - no-op settings mutations regressed to `applied` due clone paths dropping
+      the new `launcherFxEnabled` field.
+    - fixed by updating clone/initial-state coverage in:
+      `update-settings.js` and `settings-store.js`.
+
+Validation snapshot:
+
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell format`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell lint`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell qmltest`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell arch-check`
+- live IPC checks:
+    - `/home/rbw/repo/dotfiles-rbw/home/config/quickshell/scripts/shellctl launcher.integrations.describe`
+    - `/home/rbw/repo/dotfiles-rbw/home/config/quickshell/scripts/shellctl launcher.search pln to eur`
+    - `/home/rbw/repo/dotfiles-rbw/home/config/quickshell/scripts/shellctl launcher.search ">fx usd to pln"`
+    - `/home/rbw/repo/dotfiles-rbw/home/config/quickshell/scripts/shellctl integrations.health`
+
+### Codex Weekly Usage Bar Module (2026-04-21)
+
+- Added a dedicated `CodexUsage` singleton service:
+    - new file: `services/CodexUsage.qml`.
+    - polls `scripts/codex_rpc_probe.py` every 3 minutes.
+    - exposes stable status fields for bar usage:
+      `available`, `hasData`, `stale`, `errorMessage`,
+      `weeklyUsedPercent`, `weeklyRemainingPercent`, `weeklyResetsAt`
+      (plus five-hour/account/credits metadata for future popout use).
+- Registered service in both module manifests:
+    - `services/qmldir`
+    - `qs/services/qmldir`
+- Wired service through shell chrome bridge:
+    - `system/ui/bridges/ShellChromeBridge.qml`
+      now exports `codexUsageState`.
+- Added right-side bar chip:
+    - `system/ui/modules/bar/BarRight.qml`
+    - label format: `Codex <weeklyUsedPercent>%`
+    - stale marker (`~`) retained on failed refresh after prior success
+    - click triggers immediate `CodexUsage.refresh()`
+- Runtime regression discovered and fixed during delivery:
+    - `codex_rpc_probe.py` assumed top-level `rateLimits` shape.
+    - live Codex JSON-RPC returns response envelopes with `result`.
+    - fixed by unwrapping envelope payloads defensively in
+      `unwrap_rpc_result(...)`.
+    - added test coverage:
+      `test_build_success_payload_maps_jsonrpc_envelope_shape`.
+
+Validation snapshot:
+
+- `./scripts/python-check.sh` (from `home/config/quickshell`)
+- `python3 /home/rbw/repo/dotfiles-rbw/home/config/quickshell/scripts/codex_rpc_probe.py --cwd /home/rbw/repo`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell lint`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell qmltest`
+- `/home/rbw/repo/dotfiles-rbw/home/config/quickshell/scripts/restart-quickshell.sh`
+
+### Codex Usage Popout Bars (2026-04-21)
+
+- Added a dedicated Codex usage popout component:
+    - new file: `system/ui/modules/bar/popouts/CodexUsagePopout.qml`.
+    - renders two explicit 0–100 fill bars:
+        - `Session (5h)` from `fiveHourUsedPercent`
+        - `Weekly` from `weeklyUsedPercent`
+    - includes reset timestamps and a manual `Refresh` action.
+- Wired chip click behavior to open/toggle Codex popout:
+    - `BarRight.qml` now emits `codexRequested`.
+    - `BarScreen.qml` now toggles a pinned `codex` popout on click.
+    - Codex popout is also integrated into standard hover-sync flow for
+      continuity with other bar modules.
+
+Validation snapshot:
+
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell format`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell lint`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell qmltest`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell smoke`
+- `/home/rbw/repo/dotfiles-rbw/home/config/quickshell/scripts/restart-quickshell.sh`

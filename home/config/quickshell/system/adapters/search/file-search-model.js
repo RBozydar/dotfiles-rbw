@@ -39,15 +39,76 @@ function extension(name) {
     return lowercase(source.slice(dotIndex + 1));
 }
 
+function isOneOf(value, candidates) {
+    for (let index = 0; index < candidates.length; index += 1) {
+        if (value === candidates[index]) return true;
+    }
+    return false;
+}
+
+function iconForKnownName(entry) {
+    const name = trimString(entry && entry.name);
+    const lowerName = lowercase(name);
+
+    if (lowerName === "dockerfile" || lowerName === "containerfile")
+        return "applications-development";
+    if (lowerName === "makefile") return "applications-engineering";
+    if (lowerName === ".gitignore" || lowerName === ".editorconfig" || lowerName === ".env")
+        return "preferences-system";
+    if (lowerName === "readme" || lowerName === "readme.md" || lowerName === "license")
+        return "text-x-generic";
+
+    return "";
+}
+
 function iconForEntry(entry) {
+    const namedIcon = iconForKnownName(entry);
+    if (namedIcon) return namedIcon;
+
     const ext = extension(entry.name);
 
-    if (ext === "png" || ext === "jpg" || ext === "jpeg" || ext === "webp" || ext === "svg")
+    if (isOneOf(ext, ["png", "jpg", "jpeg", "webp", "svg", "gif", "bmp", "avif"]))
         return "image-x-generic";
-    if (ext === "mp3" || ext === "flac" || ext === "wav" || ext === "ogg") return "audio-x-generic";
-    if (ext === "mp4" || ext === "mkv" || ext === "mov" || ext === "webm") return "video-x-generic";
-    if (ext === "zip" || ext === "gz" || ext === "tar" || ext === "xz" || ext === "7z")
-        return "package-x-generic";
+    if (isOneOf(ext, ["mp3", "flac", "wav", "ogg", "m4a", "aac"])) return "audio-x-generic";
+    if (isOneOf(ext, ["mp4", "mkv", "mov", "webm", "avi"])) return "video-x-generic";
+    if (isOneOf(ext, ["zip", "gz", "tar", "xz", "7z", "rar", "bz2"])) return "package-x-generic";
+    if (ext === "pdf") return "application-pdf";
+    if (isOneOf(ext, ["doc", "docx", "odt", "rtf"])) return "x-office-document";
+    if (isOneOf(ext, ["xls", "xlsx", "ods", "csv", "tsv"])) return "x-office-spreadsheet";
+    if (isOneOf(ext, ["ppt", "pptx", "odp"])) return "x-office-presentation";
+    if (isOneOf(ext, ["html", "htm"])) return "text-html";
+    if (isOneOf(ext, ["css", "scss", "less"])) return "text-css";
+    if (isOneOf(ext, ["json", "yaml", "yml", "toml", "ini", "cfg", "conf"])) return "text-x-script";
+    if (isOneOf(ext, ["md", "txt", "log"])) return "text-x-generic";
+    if (isOneOf(ext, ["ttf", "otf", "woff", "woff2"])) return "font-x-generic";
+    if (isOneOf(ext, ["sh", "bash", "zsh", "fish"])) return "utilities-terminal";
+    if (
+        isOneOf(ext, [
+            "js",
+            "jsx",
+            "ts",
+            "tsx",
+            "py",
+            "rs",
+            "go",
+            "java",
+            "kt",
+            "swift",
+            "c",
+            "cc",
+            "cpp",
+            "h",
+            "hpp",
+            "lua",
+            "rb",
+            "php",
+            "cs",
+            "qml",
+            "sql",
+            "xml",
+        ])
+    )
+        return "text-x-script";
 
     return "text-x-generic";
 }

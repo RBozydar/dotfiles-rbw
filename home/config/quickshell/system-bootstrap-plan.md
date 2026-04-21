@@ -133,9 +133,14 @@ The bootstrap is successful when:
       expansion (`homeassistant.turn_on_light`,
       `homeassistant.turn_off_light`, `homeassistant.activate_scene`).
     - delivered integration control-plane hardening:
-      `launcher/homeassistant/emoji/clipboard/file/wallpaper` integration toggles
+      `launcher/homeassistant/emoji/clipboard/file/wallpaper/fx` integration toggles
       moved from env-only wiring to settings-backed runtime policy with explicit
       command control and deterministic persistence.
+    - delivered batch 7 integration under launcher provider contracts:
+      FX conversion (`PLN to EUR`, `5 PLN to EUR`) backed by ECB daily rates,
+      with provider adapter diagnostics, route aliases (`>fx`, `>currency`,
+      `>forex`), and settings command toggles
+      (`settings.integrations.launcher.fx.enable|disable`).
     - delivered integration diagnostics harness stage:
       `integration-smoke` is now first-class in `verify`/`migration-check`
       sequences and checks both `launcher.integrations.describe` and

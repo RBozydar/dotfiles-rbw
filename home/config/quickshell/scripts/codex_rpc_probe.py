@@ -300,6 +300,18 @@ def extract_error_body_json(message: str) -> dict[str, Any] | None:
     return cast(dict[str, Any], payload)
 
 
+def unwrap_rpc_result(response: object) -> dict[str, Any]:
+    """Return the payload body from either a raw object or a JSON-RPC envelope."""
+    if not isinstance(response, dict):
+        raise CodexRpcProbeError(f"Expected JSON object response, got {type(response).__name__}")
+
+    result = response.get("result")
+    if isinstance(result, dict):
+        return cast(dict[str, Any], result)
+
+    return cast(dict[str, Any], response)
+
+
 def build_success_payload(
     *,
     working_directory: Path,
@@ -307,11 +319,15 @@ def build_success_payload(
     rate_limits_response: dict[str, Any],
 ) -> dict[str, Any]:
     """Build the normalized success payload."""
-    rate_limits_payload = rate_limits_response.get("rateLimits")
+    account_source = unwrap_rpc_result(account_response)
+    rate_limits_source = unwrap_rpc_result(rate_limits_response)
+    rate_limits_payload = rate_limits_source.get("rateLimits")
 
     account_payload = {
-        "account": normalize_account(account_response.get("account")),
-        "requiresOpenAIAuth": bool(account_response.get("requiresOpenaiAuth", False)),
+        "account": normalize_account(account_source.get("account")),
+        "requiresOpenAIAuth": bool(
+            account_source.get("requiresOpenAIAuth", account_source.get("requiresOpenaiAuth", False))
+        ),
     }
 
     if isinstance(rate_limits_payload, dict):
@@ -321,7 +337,7 @@ def build_success_payload(
         }
         credits_payload = normalize_credits(rate_limits_payload.get("credits"))
     else:
-        raw_error_body = rate_limits_response.get("_errorBody")
+        raw_error_body = rate_limits_source.get("_errorBody")
         if raw_error_body is None:
             raise CodexRpcProbeError("Codex RPC response is missing rateLimits")
         usage_payload, credits_payload = build_usage_from_raw_error_body(raw_error_body)
@@ -409,11 +425,11 @@ class CodexRpcClient:
 
     def fetch_account(self) -> dict[str, Any]:
         """Fetch account metadata."""
-        return self.request("account/read")
+        return unwrap_rpc_result(self.request("account/read"))
 
     def fetch_rate_limits(self) -> dict[str, Any]:
         """Fetch rate-limit metadata."""
-        return self.request("account/rateLimits/read")
+        return unwrap_rpc_result(self.request("account/rateLimits/read"))
 
     def request(self, method: str, *, params: dict[str, Any] | None = None) -> dict[str, Any]:
         """Send a request and wait for the matching response."""

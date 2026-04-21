@@ -192,6 +192,9 @@ function cloneSettingsConfigDocument(document) {
             launcherWallpaperEnabled: Boolean(
                 document.integrations && document.integrations.launcherWallpaperEnabled,
             ),
+            launcherFxEnabled: Boolean(
+                document.integrations && document.integrations.launcherFxEnabled,
+            ),
         },
     };
 }
@@ -320,6 +323,9 @@ function cloneRuntimeSettings(runtimeSettings) {
                 runtimeSettings.integrations &&
                 runtimeSettings.integrations.launcherWallpaperEnabled,
             ),
+            launcherFxEnabled: Boolean(
+                runtimeSettings.integrations && runtimeSettings.integrations.launcherFxEnabled,
+            ),
         },
         notifications: {
             historyCount: normalizeNonNegativeInteger(
@@ -375,6 +381,7 @@ function createInitialSettingsState() {
             launcherClipboardEnabled: true,
             launcherFileSearchEnabled: true,
             launcherWallpaperEnabled: true,
+            launcherFxEnabled: true,
         },
     };
     const durableState = {
@@ -430,6 +437,7 @@ function createInitialSettingsState() {
             launcherClipboardEnabled: true,
             launcherFileSearchEnabled: true,
             launcherWallpaperEnabled: true,
+            launcherFxEnabled: true,
         },
         notifications: {
             historyCount: 0,

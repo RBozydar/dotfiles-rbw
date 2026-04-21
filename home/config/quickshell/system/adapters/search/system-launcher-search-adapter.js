@@ -252,6 +252,12 @@ function resolveCommandRoute(commandTerm) {
             routeKey: "wallpaper",
             term: head.remainder,
         };
+    if (token === "fx" || token === "forex" || token === "currency" || token === "curr")
+        return {
+            mode: "query",
+            routeKey: "fx",
+            term: head.remainder,
+        };
     if (token === "calc" || token === "math")
         return {
             mode: "query",
@@ -313,6 +319,64 @@ function createQueryCommand(command, query) {
     };
 }
 
+function commandBaseName(commandText) {
+    const normalized = String(commandText || "").trim();
+    if (!normalized) return "";
+    return normalized.split(/\s+/)[0];
+}
+
+function iconForExternalCommand(commandText) {
+    const base = lowercase(commandBaseName(commandText));
+    if (!base) return "utilities-terminal";
+
+    if (base === "git" || base === "gh" || base.indexOf("git-") === 0 || base.indexOf("git") === 0)
+        return "git";
+    if (
+        base === "python" ||
+        base === "python3" ||
+        base === "uv" ||
+        base === "pip" ||
+        base === "pip3" ||
+        base.indexOf("python") === 0
+    )
+        return "python";
+    if (
+        base === "node" ||
+        base === "npm" ||
+        base === "npx" ||
+        base === "yarn" ||
+        base === "pnpm" ||
+        base === "bun"
+    )
+        return "nodejs";
+    if (base === "docker" || base === "docker-compose") return "docker";
+    if (base === "firefox") return "firefox";
+    if (base === "chromium" || base === "google-chrome" || base === "brave-browser")
+        return "internet-web-browser";
+    if (base === "code" || base === "codium" || base === "nvim" || base === "vim")
+        return "accessories-text-editor";
+    if (base === "fd" || base === "find" || base === "rg" || base === "grep")
+        return "system-search";
+
+    return "utilities-terminal";
+}
+
+function iconForIpcCommand(commandName) {
+    const normalized = String(commandName || "").trim();
+    if (!normalized) return "preferences-system";
+    if (normalized.indexOf("launcher.") === 0) return "system-search";
+    if (normalized.indexOf("settings.") === 0) return "preferences-system";
+    if (normalized.indexOf("theme.") === 0) return "preferences-desktop-theme";
+    if (normalized.indexOf("window_switcher.") === 0) return "preferences-system-windows";
+    if (normalized.indexOf("notifications.") === 0) return "preferences-desktop-notification";
+    if (normalized.indexOf("wallpaper.") === 0) return "preferences-desktop-wallpaper";
+    if (normalized.indexOf("homeassistant.") === 0) return "go-home";
+    if (normalized.indexOf("session.") === 0) return "system-log-out";
+    if (normalized === "integrations.health") return "utilities-system-monitor";
+    if (normalized === "shell.command.run") return "utilities-terminal";
+    return "preferences-system";
+}
+
 function searchIpcCommandSpecs(commandSpecs, commandTerm, pinnedCommandIds) {
     const normalizedTerm = lowercase(commandTerm).trim();
     const pinnedState = normalizePinnedCommandIds(pinnedCommandIds);
@@ -343,6 +407,7 @@ function searchIpcCommandSpecs(commandSpecs, commandTerm, pinnedCommandIds) {
             id: "ipc:" + spec.name,
             title: spec.name,
             subtitle: spec.summary,
+            iconName: iconForIpcCommand(spec.name),
             provider: "commands",
             pinned: pinned,
             pinOrder: pinnedOrder,
@@ -371,7 +436,7 @@ function createExternalCommandCandidate(commandTerm, options) {
         title: normalizedTerm,
         subtitle: subtitle,
         detail: "External command",
-        iconName: "utilities-terminal",
+        iconName: iconForExternalCommand(normalizedTerm),
         provider: config.provider === undefined ? "commands" : String(config.provider),
         score: Number.isFinite(score) ? score : 920,
         action: {

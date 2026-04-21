@@ -149,6 +149,15 @@ TestCase {
         compare(disableLauncherHomeAssistant.status, "applied");
         compare(disableLauncherHomeAssistant.code, "settings.integrations.launcher_homeassistant.updated");
         compare(store.state.runtime.integrations.launcherHomeAssistantEnabled, false);
+
+        const disableLauncherFx = SettingsUpdateUseCases.setLauncherFxIntegrationEnabled(updateDeps(), store, false);
+        compare(disableLauncherFx.status, "applied");
+        compare(disableLauncherFx.code, "settings.integrations.launcher_fx.updated");
+        compare(store.state.runtime.integrations.launcherFxEnabled, false);
+
+        const disableLauncherFxNoop = SettingsUpdateUseCases.setLauncherFxIntegrationEnabled(updateDeps(), store, false);
+        compare(disableLauncherFxNoop.status, "noop");
+        compare(disableLauncherFxNoop.code, "settings.integrations.launcher_fx.updated.noop");
     }
 
     function test_setLauncherLastQuery_updates_durable_state() {

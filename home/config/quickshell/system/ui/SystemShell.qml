@@ -50,6 +50,7 @@ ShellRoot {
     readonly property var launcherWindowAdapter: SearchAdapters.WindowLauncherAdapter {
         windowSwitcherState: root.windowSwitcherBridge ? root.windowSwitcherBridge.state : null
     }
+    property bool launcherFxIntegrationEnabled: true
     property bool launcherEmojiIntegrationEnabled: true
     property bool launcherClipboardIntegrationEnabled: true
     property bool launcherFileSearchIntegrationEnabled: true
@@ -65,6 +66,9 @@ ShellRoot {
     }
     readonly property var launcherClipboardHistoryAdapter: SearchAdapters.ClipboardHistoryAdapter {
         enabled: root.launcherClipboardIntegrationEnabled
+    }
+    readonly property var launcherFxRatesAdapter: SearchAdapters.FxRatesAdapter {
+        enabled: root.launcherFxIntegrationEnabled
     }
     readonly property var launcherFileSearchAdapter: SearchAdapters.FileSearchAdapter {
         enabled: root.launcherFileSearchIntegrationEnabled
@@ -415,6 +419,18 @@ ShellRoot {
             minArgs: 0,
             maxArgs: 0
         }), IpcContracts.createShellIpcCommandSpec({
+            name: "settings.integrations.launcher.fx.enable",
+            summary: "Enable launcher FX integration and persist it",
+            usage: "settings.integrations.launcher.fx.enable",
+            minArgs: 0,
+            maxArgs: 0
+        }), IpcContracts.createShellIpcCommandSpec({
+            name: "settings.integrations.launcher.fx.disable",
+            summary: "Disable launcher FX integration and persist it",
+            usage: "settings.integrations.launcher.fx.disable",
+            minArgs: 0,
+            maxArgs: 0
+        }), IpcContracts.createShellIpcCommandSpec({
             name: "theme.describe",
             summary: "Return theme runtime snapshot and provider diagnostics",
             usage: "theme.describe",
@@ -719,6 +735,12 @@ ShellRoot {
             "settings.integrations.launcher.wallpaper.disable": function () {
                 return root.setLauncherWallpaperIntegrationEnabledSetting(false);
             },
+            "settings.integrations.launcher.fx.enable": function () {
+                return root.setLauncherFxIntegrationEnabledSetting(true);
+            },
+            "settings.integrations.launcher.fx.disable": function () {
+                return root.setLauncherFxIntegrationEnabledSetting(false);
+            },
             "theme.describe": function () {
                 return root.describeTheme();
             },
@@ -918,6 +940,7 @@ ShellRoot {
         integrationDefaults.launcherClipboardEnabled = integrationOverrides.launcherClipboardEnabled === null ? root.launcherClipboardIntegrationEnabled : integrationOverrides.launcherClipboardEnabled;
         integrationDefaults.launcherFileSearchEnabled = integrationOverrides.launcherFileSearchEnabled === null ? root.launcherFileSearchIntegrationEnabled : integrationOverrides.launcherFileSearchEnabled;
         integrationDefaults.launcherWallpaperEnabled = integrationOverrides.launcherWallpaperEnabled === null ? root.launcherWallpaperIntegrationEnabled : integrationOverrides.launcherWallpaperEnabled;
+        integrationDefaults.launcherFxEnabled = integrationOverrides.launcherFxEnabled === null ? root.launcherFxIntegrationEnabled : integrationOverrides.launcherFxEnabled;
         return defaults;
     }
 
@@ -989,6 +1012,7 @@ ShellRoot {
             launcherClipboardEnabled: envBooleanOverride("RBW_LAUNCHER_CLIPBOARD_ENABLED"),
             launcherFileSearchEnabled: envBooleanOverride("RBW_LAUNCHER_FILE_SEARCH_ENABLED"),
             launcherWallpaperEnabled: envBooleanOverride("RBW_LAUNCHER_WALLPAPER_ENABLED"),
+            launcherFxEnabled: envBooleanOverride("RBW_LAUNCHER_FX_ENABLED"),
             homeAssistantEnabled: envBooleanOverride("RBW_HOME_ASSISTANT_ENABLED"),
             launcherHomeAssistantEnabled: envBooleanOverride("RBW_LAUNCHER_HOME_ASSISTANT_ENABLED")
         };
@@ -1003,6 +1027,7 @@ ShellRoot {
             launcherClipboardEnabled: integrations.launcherClipboardEnabled !== false,
             launcherFileSearchEnabled: integrations.launcherFileSearchEnabled !== false,
             launcherWallpaperEnabled: integrations.launcherWallpaperEnabled !== false,
+            launcherFxEnabled: integrations.launcherFxEnabled !== false,
             homeAssistantEnabled: integrations.homeAssistantEnabled !== false,
             launcherHomeAssistantEnabled: integrations.launcherHomeAssistantEnabled !== false
         };
@@ -1018,6 +1043,7 @@ ShellRoot {
         root.launcherClipboardIntegrationEnabled = overrides.launcherClipboardEnabled === null ? settings.launcherClipboardEnabled : overrides.launcherClipboardEnabled;
         root.launcherFileSearchIntegrationEnabled = overrides.launcherFileSearchEnabled === null ? settings.launcherFileSearchEnabled : overrides.launcherFileSearchEnabled;
         root.launcherWallpaperIntegrationEnabled = overrides.launcherWallpaperEnabled === null ? settings.launcherWallpaperEnabled : overrides.launcherWallpaperEnabled;
+        root.launcherFxIntegrationEnabled = overrides.launcherFxEnabled === null ? settings.launcherFxEnabled : overrides.launcherFxEnabled;
         root.launcherHomeAssistantIntegrationEnabled = overrides.launcherHomeAssistantEnabled === null ? settings.launcherHomeAssistantEnabled : overrides.launcherHomeAssistantEnabled;
     }
 
@@ -1325,6 +1351,18 @@ ShellRoot {
                 modes: ["query"],
                 search: function (context) {
                     return root.launcherEmojiCatalogAdapter.search(context.queryCommand);
+                }
+            });
+        }
+
+        if (root.launcherFxRatesAdapter && typeof root.launcherFxRatesAdapter.search === "function") {
+            providers.push({
+                id: "optional.fx",
+                order: 45,
+                routeKeys: ["default", "fx"],
+                modes: ["query"],
+                search: function (context) {
+                    return root.launcherFxRatesAdapter.search(context.queryCommand);
                 }
             });
         }
@@ -1738,6 +1776,27 @@ ShellRoot {
                 lastQuery: "",
                 lastResultCount: 0,
                 lastError: "File search adapter is unavailable"
+            });
+
+        if (root.launcherFxRatesAdapter && typeof root.launcherFxRatesAdapter.describe === "function")
+            integrations.push(root.launcherFxRatesAdapter.describe());
+        else
+            integrations.push({
+                kind: "adapter.search.fx_rates",
+                integrationId: "launcher.fx",
+                enabled: false,
+                available: false,
+                ready: false,
+                degraded: true,
+                reasonCode: "adapter_unavailable",
+                lastUpdatedAt: "",
+                refreshing: false,
+                autoRefresh: false,
+                provider: "ecb",
+                base: "EUR",
+                referenceDate: "",
+                rateCount: 0,
+                lastError: "FX rates adapter is unavailable"
             });
 
         if (root.launcherHomeAssistantAdapter && typeof root.launcherHomeAssistantAdapter.describe === "function")
@@ -2210,6 +2269,13 @@ ShellRoot {
         if (outcome && outcome.status === "applied")
             applyIntegrationRuntimeSettings();
         return finalizeSettingsMutation(outcome, "settings.integrations.launcher_wallpaper.updated");
+    }
+
+    function setLauncherFxIntegrationEnabledSetting(enabled) {
+        const outcome = SettingsUpdateUseCases.setLauncherFxIntegrationEnabled(settingsUpdateDeps(), root.settingsStore, enabled);
+        if (outcome && outcome.status === "applied")
+            applyIntegrationRuntimeSettings();
+        return finalizeSettingsMutation(outcome, "settings.integrations.launcher_fx.updated");
     }
 
     function pinLauncherCommandSetting(commandId) {

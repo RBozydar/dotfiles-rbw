@@ -288,6 +288,7 @@ function validateSettingsConfigIntegrations(integrations) {
             launcherClipboardEnabled: true,
             launcherFileSearchEnabled: true,
             launcherWallpaperEnabled: true,
+            launcherFxEnabled: true,
         };
     }
 
@@ -301,6 +302,7 @@ function validateSettingsConfigIntegrations(integrations) {
         "launcherClipboardEnabled",
         "launcherFileSearchEnabled",
         "launcherWallpaperEnabled",
+        "launcherFxEnabled",
     ];
 
     for (let index = 0; index < fields.length; index += 1) {
@@ -335,6 +337,8 @@ function validateSettingsConfigIntegrations(integrations) {
             integrations.launcherWallpaperEnabled === undefined
                 ? true
                 : integrations.launcherWallpaperEnabled,
+        launcherFxEnabled:
+            integrations.launcherFxEnabled === undefined ? true : integrations.launcherFxEnabled,
     };
 }
 
@@ -385,6 +389,7 @@ function createDefaultSettingsConfigDocument() {
             launcherClipboardEnabled: true,
             launcherFileSearchEnabled: true,
             launcherWallpaperEnabled: true,
+            launcherFxEnabled: true,
         },
     });
 }
@@ -642,6 +647,7 @@ function createRuntimeSettings(configDocument, stateDocument) {
             launcherClipboardEnabled: config.integrations.launcherClipboardEnabled,
             launcherFileSearchEnabled: config.integrations.launcherFileSearchEnabled,
             launcherWallpaperEnabled: config.integrations.launcherWallpaperEnabled,
+            launcherFxEnabled: config.integrations.launcherFxEnabled,
         },
         notifications: {
             historyCount: state.notifications.history.length,

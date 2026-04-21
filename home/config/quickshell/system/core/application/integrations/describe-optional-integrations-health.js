@@ -76,6 +76,17 @@ function integrationConfig(integrationId) {
                 diagnosticsCommand: "wallpaper.describe",
                 refreshCommand: "wallpaper.refresh_catalog",
             };
+        case "launcher.fx":
+            return {
+                kind: "adapter.search.fx_rates",
+                integrationId: "launcher.fx",
+                displayName: "FX rates",
+                enableEnvVar: "RBW_LAUNCHER_FX_ENABLED",
+                searchRootsEnvVar: "",
+                catalogEnvVar: "",
+                diagnosticsCommand: "launcher.integrations.describe",
+                refreshCommand: "",
+            };
         case "shell.home_assistant":
             return {
                 kind: "adapter.integration.home_assistant",

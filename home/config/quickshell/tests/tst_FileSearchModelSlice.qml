@@ -26,5 +26,18 @@ TestCase {
         compare(results.length, 0);
     }
 
+    function test_searchEntries_assigns_icons_by_file_kind() {
+        const pdfResults = FileSearchModel.searchEntries(["/home/rbw/repo/docs/spec.pdf"], "spec", 10);
+        const imageResults = FileSearchModel.searchEntries(["/home/rbw/repo/assets/logo.png"], "logo", 10);
+        const codeResults = FileSearchModel.searchEntries(["/home/rbw/repo/src/main.ts"], "main", 10);
+
+        compare(pdfResults.length, 1);
+        compare(imageResults.length, 1);
+        compare(codeResults.length, 1);
+        compare(pdfResults[0].iconName, "application-pdf");
+        compare(imageResults[0].iconName, "image-x-generic");
+        compare(codeResults[0].iconName, "text-x-script");
+    }
+
     name: "FileSearchModelSlice"
 }

@@ -73,6 +73,7 @@ TestCase {
         compare(ipcItem.provider, "commands");
         compare(ipcItem.action.type, "shell.ipc.dispatch");
         compare(ipcItem.action.command, "session.toggle");
+        compare(ipcItem.iconName, "system-log-out");
     }
 
     function test_command_mode_includes_external_command_candidate() {
@@ -87,6 +88,7 @@ TestCase {
         verify(externalItem !== null);
         compare(externalItem.action.type, "shell.command.run");
         compare(externalItem.action.command, "ghostty -e btop");
+        verify(String(externalItem.iconName || "").length > 0);
     }
 
     function test_command_mode_prioritizes_pinned_commands() {
@@ -224,6 +226,49 @@ TestCase {
         compare(items.length, 1);
         compare(items[0].id, "windows:item");
         compare(routedQueryTerm, "fire");
+    }
+
+    function test_fx_route_alias_maps_to_query_providers() {
+        let routedQueryTerm = "";
+        const adapter = SystemLauncherSearchAdapter.createSystemLauncherSearchAdapter({
+            includeDefaultProviders: false,
+            providers: [
+                {
+                    id: "custom.default",
+                    order: 10,
+                    routeKeys: ["default"],
+                    modes: ["query"],
+                    search: function () {
+                        return [createItem("default:item", "Default Item", "custom", 40, {
+                                type: "shell.command.run",
+                                command: "echo default"
+                            })];
+                    }
+                },
+                {
+                    id: "custom.fx",
+                    order: 20,
+                    routeKeys: ["fx"],
+                    modes: ["query"],
+                    search: function (context) {
+                        routedQueryTerm = String(context.queryTerm || "");
+                        return [createItem("fx:item", "FX Item", "fx", 120, {
+                                type: "clipboard.copy_text",
+                                targetId: "1 USD = 4 PLN"
+                            })];
+                    }
+                }
+            ]
+        });
+        const items = adapter.search({
+            payload: {
+                query: ">currency usd to pln"
+            }
+        });
+
+        compare(items.length, 1);
+        compare(items[0].id, "fx:item");
+        compare(routedQueryTerm, "usd to pln");
     }
 
     function test_math_query_returns_calculator_result() {

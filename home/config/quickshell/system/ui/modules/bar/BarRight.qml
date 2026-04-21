@@ -16,6 +16,7 @@ Item {
     readonly property var audioState: root.chromeBridge ? root.chromeBridge.audio : null
     readonly property var mediaState: root.chromeBridge ? root.chromeBridge.media : null
     readonly property var connectivityState: root.chromeBridge ? root.chromeBridge.connectivity : null
+    readonly property var codexUsageState: root.chromeBridge ? root.chromeBridge.codexUsageState : null
     readonly property var systemStatsState: root.chromeBridge ? root.chromeBridge.systemStats : null
     readonly property var homeAssistantState: root.chromeBridge ? root.chromeBridge.homeAssistant : null
 
@@ -24,12 +25,15 @@ Item {
     readonly property alias brightnessChip: brightnessChip
     readonly property alias homeChip: homeChip
     readonly property alias resourcesChip: resourcesChip
+    readonly property alias codexChip: codexChip
     readonly property alias networkChip: networkChip
     readonly property alias bluetoothChip: bluetoothChip
     readonly property alias launcherChip: launcherChip
     readonly property alias notificationChip: notificationChip
     readonly property Item hoveredControlCenterTarget: audioChip.hovered ? audioChip : (brightnessChip.visible && brightnessChip.hovered ? brightnessChip : (networkChip.hovered ? networkChip : (bluetoothChip.hovered ? bluetoothChip : null)))
     readonly property bool controlCenterHovered: hoveredControlCenterTarget !== null
+
+    signal codexRequested
 
     implicitWidth: rightRow.implicitWidth
     implicitHeight: rightRow.implicitHeight
@@ -114,6 +118,16 @@ Item {
             label: root.systemStatsState ? `CPU ${root.systemStatsState.cpuUsage}% ${root.systemStatsState.formatCompactTemperature(root.systemStatsState.cpuTemp)}  GPU ${root.systemStatsState.formatMetric(root.systemStatsState.gpuUsage)} ${root.systemStatsState.formatCompactTemperature(root.systemStatsState.gpuTemp)}  VRAM ${root.systemStatsState.formatMetric(root.systemStatsState.gpuMemoryUsage)}  RAM ${root.systemStatsState.ramUsage}%` : "CPU -- GPU -- VRAM -- RAM --"
             maximumLabelWidth: 400
             onClicked: root.runCommand(["ghostty", "-e", "btop"])
+        }
+
+        BarPrimitives.StatusChip {
+            id: codexChip
+
+            visible: root.codexUsageState ? root.codexUsageState.hasData || root.codexUsageState.errorMessage.length > 0 : false
+            icon: "󰚩"
+            accent: !root.codexUsageState || !root.codexUsageState.available ? Theme.roleOnSurfaceVariant : (root.codexUsageState.weeklyUsedPercent >= 90 ? Theme.error : (root.codexUsageState.weeklyUsedPercent >= 75 ? Theme.tertiary : Theme.primary))
+            label: !root.codexUsageState || !root.codexUsageState.hasData ? "Codex --" : `Codex ${Math.round(root.codexUsageState.weeklyUsedPercent)}%${root.codexUsageState.stale ? " ~" : ""}`
+            onClicked: root.codexRequested()
         }
 
         BarPrimitives.StatusChip {
