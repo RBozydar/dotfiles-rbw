@@ -4,7 +4,16 @@ Use this runbook when applying or changing the playbooks.
 
 ## Setup
 
-Install Ansible requirements before full syntax or check-mode runs:
+Run from `ansible-playbooks/` as the account that will own the files. Use
+`--ask-become-pass` on systems with passworded sudo. Do not run the whole play
+under sudo. The supported targets are x86-64 Ubuntu and Arch-family Linux,
+and macOS. Ubuntu needs the Universe and Multiverse components on the host's
+configured mirror. CUDA on Ubuntu requires 24.04. Install Xcode Command Line
+Tools before Git on a fresh Mac (`xcode-select --install`).
+
+Install Ansible Core in a Python environment supported by that release.
+The test workflow uses Python 3.13 and ansible-core 2.22.1. Install the pinned
+roles and collections before full syntax or check-mode runs.
 
 ```sh
 ansible-galaxy install -r requirements.yml
@@ -17,6 +26,46 @@ its temp paths:
 export ANSIBLE_LOCAL_TEMP=/private/tmp/ansible-local
 export ANSIBLE_REMOTE_TEMP=/tmp/ansible-remote
 ```
+
+## First run and safety switches
+
+- Check the intended checkout and profile with `--tags symlinks --check` first.
+  All sources must exist. Existing files, directories and different links stop
+  linking before any replacement. Move conflicts aside manually or review the
+  planned links with `-e backup_existing_dotfiles=true --check --tags symlinks`
+  and use the same flag on apply. The latter saves originals in private
+  `.dotfiles-backup-*` directories beside their old paths. A conflicting
+  legacy repo path must always be resolved manually. To restore an original,
+  verify the new path is the managed symlink, unlink just that link and move
+  the saved original back.
+- On work Macs keep `~/.gitconfig` local. Replace any previous personal repo
+  link with local work settings before running. Review previously authorized
+  SSH keys and existing NVIDIA pip links separately. Disabling a profile does
+  not remove old keys, packages, links or system settings.
+- No SSH keys are enrolled by default. Supply a list of public keys in
+  `ssh_authorized_keys` via a local vars file if needed. Work Macs skip key
+  enrollment. Run enrollment separately and confirm a fresh key login.
+- The full Linux security role is opt-in. It also manages Fail2Ban, automatic
+  updates, port 666 and the user allowlist. Check firewall access, keep
+  console access and a second session, and verify key login first. Then run
+  `ansible-playbook main.yml --tags security -e enable_security_role=true`
+  locally. The key-file check cannot prove the client owns a working key.
+  Confirm the new port and login before closing the original session. For
+  homelab authentication changes use the separate play below.
+- System upgrades require `-e upgrade_system_packages=true`. Keep Arch current
+  with full upgrades. AUR builds temporarily grant the dedicated builder
+  passwordless pacman access. The cleanup removes the managed rule, including
+  on failure. Check the sudoers drop-in after a hard interruption.
+  Put machine-specific kernel headers and CPU microcode
+  in `arch_host_packages`. Enable the NCT6687 driver only on matching hardware
+  with `enable_nct6687: true` and matching headers.
+- Ubuntu's optional `enable_codex_sandbox_overrides` requires `configure_codex`
+  and relaxes namespace restrictions for **all users**. Prefer the normal
+  distro policy. If migrating an earlier installation, inspect
+  `/etc/sysctl.d/99-codex-sandbox.conf` and the live sysctls. Remove only
+  previously managed overrides after reviewing local requirements, then
+  reboot and verify the distribution defaults. Turning off the flag alone
+  leaves existing settings in place.
 
 ## Profiles
 
@@ -34,7 +83,8 @@ Linux workstation with GUI and NVIDIA stack:
 ansible-playbook main.yml --extra-vars "@vars/workstation.yml"
 ```
 
-Work Mac with common GUI apps and no personal/private apps:
+Work Mac with common and work-only apps, uv tools and Poetry, without
+personal apps or Miniforge by default.
 
 ```sh
 ansible-playbook main.yml --extra-vars "@vars/macos-work.yml"
@@ -58,11 +108,15 @@ ansible-playbook main.yml -e configure_macos_defaults=false
 Pull the latest playbook changes before rerunning a profile:
 
 ```sh
-cd /Users/robertwasilewski/repo/dotfiles-rbw/ansible-playbooks
+cd ~/repo/dotfiles-rbw/ansible-playbooks
+git status --short
 git pull --ff-only
+ansible-galaxy install -r requirements.yml
 ansible-playbook main.yml --extra-vars "@vars/macos-private.yml"
 ```
 
+Preserve local edits before pulling. When dependency pins change, use
+`ansible-galaxy install --force -r requirements.yml` to refresh old installs.
 Swap `@vars/macos-private.yml` for the profile that matches the machine.
 
 ## macOS Host Inspection
@@ -112,6 +166,11 @@ Check mode may be imperfect for installer tasks that download tools. Call that
 out in handoff notes when it happens.
 
 ## Focused Validation
+
+Run `sh tests/verify.sh` with uv and Galaxy dependencies installed. This
+checks the helper fixtures, active plays, dynamic includes, guest targeting
+and synthetic profile assertions without provisioning a host. Vagrant uses
+the explicit `default` guest and syncs the home tree before provisioning.
 
 Parse YAML vars/tasks:
 
@@ -169,8 +228,9 @@ Colgrep is installed with platform-specific Cargo features:
 - Linux without detected NVIDIA runtime: `openblas`
 - Other platforms: Cargo defaults
 
-The playbook uses `cargo install --force colgrep` so an existing older binary
-is replaced with the feature set selected for the current machine.
+Cargo checks the requested feature set during normal installation. Use
+`-e refresh_colgrep=true` to force a reinstall. The Codex merger uses
+`uv run` with a pinned TOML parser. First use may require downloads.
 
 ## Common Failure Modes
 

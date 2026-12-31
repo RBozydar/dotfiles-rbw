@@ -16,8 +16,8 @@
   ansible.builtin.set_fact:
     onnxruntime_asset_name: "onnxruntime-linux-x64-gpu_cuda13-{{ onnxruntime_version }}.tgz"
     onnxruntime_archive_dir: "onnxruntime-linux-x64-gpu-{{ onnxruntime_version }}"
-    onnxruntime_download_path: "/tmp/onnxruntime-linux-x64-gpu_cuda13-{{ onnxruntime_version }}.tgz"
-    onnxruntime_extract_dir: "/tmp/onnxruntime-linux-x64-gpu_cuda13-{{ onnxruntime_version }}"
+    onnxruntime_download_path: "{{ dotfiles_helper_dir }}/onnxruntime-linux-x64-gpu_cuda13-{{ onnxruntime_version }}.tgz"
+    onnxruntime_extract_dir: "{{ dotfiles_helper_dir }}/onnxruntime-linux-x64-gpu_cuda13-{{ onnxruntime_version }}"
     onnxruntime_install_dir: "{{ user_home }}/ort_gpu"
 
 - name: Select ONNX Runtime CUDA 13 release asset
@@ -62,11 +62,21 @@
         else ''
       }}
 
+- name: Prepare private ONNX staging directory
+  become: "{{ user_task_become | bool }}"
+  become_user: "{{ username }}"
+  ansible.builtin.file:
+    path: "{{ dotfiles_helper_dir }}"
+    state: directory
+    mode: '0700'
+  when: onnxruntime_installed_version != onnxruntime_version
+
 - name: Download latest ONNX Runtime CUDA 13 archive
   ansible.builtin.get_url:
     url: "{{ onnxruntime_asset.browser_download_url }}"
     dest: "{{ onnxruntime_download_path }}"
     mode: "0644"
+    checksum: "{{ onnxruntime_asset.digest | default(omit, true) }}"
     force: true
   when: onnxruntime_installed_version != onnxruntime_version
 
@@ -77,6 +87,7 @@
       rm -rf "{{ onnxruntime_extract_dir }}"
       mkdir -p "{{ onnxruntime_extract_dir }}" "{{ onnxruntime_install_dir }}"
       tar -xzf "{{ onnxruntime_download_path }}" -C "{{ onnxruntime_extract_dir }}"
+      test -d "{{ onnxruntime_extract_dir }}/{{ onnxruntime_archive_dir }}/lib"
       rm -rf "{{ onnxruntime_install_dir }}"/libonnxruntime* "{{ onnxruntime_install_dir }}"/onnxruntime* "{{ onnxruntime_install_dir }}"/VERSION_NUMBER "{{ onnxruntime_install_dir }}"/cmake "{{ onnxruntime_install_dir }}"/pkgconfig
       cp -a "{{ onnxruntime_extract_dir }}/{{ onnxruntime_archive_dir }}/lib/." "{{ onnxruntime_install_dir }}/"
       printf '%s\n' "{{ onnxruntime_version }}" > "{{ onnxruntime_install_dir }}/VERSION_NUMBER"

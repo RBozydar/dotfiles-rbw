@@ -1,12 +1,13 @@
 ---
 roles:
   - src: geerlingguy.docker
-  - src: geerlingguy.git
+    version: "8.0.0"
   - include: security-role.yml
-  - src: githubixx.ansible_role_wireguard
-  - src: gantsign.visual-studio-code
 
 collections:
-  - ansible.posix
-  - kewlfft.aur
-  - community.general
+  - name: ansible.posix
+    version: "2.2.2"
+  - name: kewlfft.aur
+    version: "0.13.0"
+  - name: community.general
+    version: "14.1.0"

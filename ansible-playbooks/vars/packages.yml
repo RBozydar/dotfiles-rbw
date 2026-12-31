@@ -74,6 +74,8 @@ ubuntu_gui_packages:
 
 ubuntu_packages: "{{ ubuntu_terminal_packages + (ubuntu_gui_packages if enable_gui | bool else []) }}"
 
+brew_taps: []
+
 brew_packages:
   - ast-grep
   - fd
@@ -90,10 +92,22 @@ brew_packages:
   - yazi
   - zoxide
 
-brew_casks:
-  - font-symbols-only-nerd-font
+brew_casks: []
 
-macos_brew_packages:
+macos_common_brew_taps:
+  - oven-sh/bun
+
+macos_work_brew_taps:
+  - jundot/omlx
+  - openclaw/tap
+
+macos_brew_taps: >-
+  {{
+    macos_common_brew_taps
+    + (macos_work_brew_taps if enable_work_apps | bool else [])
+  }}
+
+macos_common_brew_packages:
   - ast-grep
   - bat
   - btop
@@ -101,7 +115,9 @@ macos_brew_packages:
   - coreutils
   - docker
   - docker-buildx
+  - docker-completion
   - docker-compose
+  - duckdb
   - eza
   - fd
   - ffmpeg
@@ -116,24 +132,46 @@ macos_brew_packages:
   - imagemagick
   - iperf3
   - jq
+  - kubernetes-cli
   - lazydocker
   - lazygit
+  - libomp
   - mactop
   - mas
-  - mc
+  - maven
+  - meson
+  - midnight-commander
   - nmap
+  - oven-sh/bun/bun
   - poppler
+  - pyenv
+  - pyenv-virtualenv
   - resvg
   - ripgrep
   - sevenzip
+  - shared-mime-info
   - shfmt
   - shellcheck
   - tmux
   - tree
+  - uv
   - watch
   - wget
+  - yarn
   - yazi
+  - yq
   - zoxide
+
+macos_work_brew_packages:
+  - openclaw/tap/gogcli
+  - postgresql@18
+
+macos_brew_packages: >-
+  {{
+    macos_common_brew_packages
+    + (['jundot/omlx/omlx'] if enable_work_apps | bool and target_architecture in ['arm64', 'aarch64'] else [])
+    + (macos_work_brew_packages if enable_work_apps | bool else [])
+  }}
 
 macos_common_brew_casks:
   - bitwarden
@@ -144,7 +182,7 @@ macos_common_brew_casks:
   - ghostty
   - github
   - google-chrome
-  - google-drive
+  - obsidian
   - visual-studio-code
 
 macos_macos14_brew_casks:
@@ -152,6 +190,9 @@ macos_macos14_brew_casks:
 
 macos_macos14_arm64_brew_casks:
   - chatgpt
+
+macos_work_brew_casks:
+  - gcloud-cli
 
 macos_private_brew_casks:
   - home-assistant
@@ -179,13 +220,29 @@ macos_brew_casks: >-
       and target_architecture in ['arm64', 'aarch64']
       else []
     )
+    + (macos_work_brew_casks if enable_work_apps | bool else [])
     + (macos_private_brew_casks if enable_private_apps | bool else [])
   }}
 
-npm_global_packages:
+common_npm_packages:
   - "@anthropic-ai/claude-code"
   - "@google/gemini-cli"
   - "@openai/codex"
+work_npm_packages:
+  - "@earendil-works/pi-coding-agent"
+  - "@vscode/vsce"
+  - opencode-ai
+npm_global_packages: "{{ common_npm_packages + (work_npm_packages if enable_work_apps | bool else []) }}"
+
+uv_tools:
+  - package: claude-monitor
+    executable: claude-monitor
+  - package: harbor
+    executable: harbor
+  - package: llama-benchy
+    executable: llama-benchy
+  - package: pyright
+    executable: pyright
 
 arch_terminal_packages:
   # build
@@ -253,9 +310,7 @@ arch_terminal_packages:
   # security
   - fail2ban
   # system
-  - amd-ucode
   - linux-firmware
-  - linux-cachyos-headers
   # misc
   - bubblewrap
   # filesystem
@@ -329,15 +384,14 @@ arch_nvidia_packages:
 
 arch_packages: >-
   {{
-    arch_terminal_packages
+    arch_terminal_packages + arch_host_packages
     + (arch_gui_packages if enable_gui | bool else [])
-    + (arch_nvidia_packages if enable_nvidia | bool else [])
+    + (arch_nvidia_packages if enable_nvidia | bool and has_nvidia_gpu | default(false) | bool else [])
   }}
 
 arch_terminal_aur_packages:
   - ast-grep-bin
   - lazydocker-bin
-  - nct6687d-dkms-git
 
 arch_gui_aur_packages:
   - visual-studio-code-bin
@@ -346,5 +400,6 @@ arch_gui_aur_packages:
 aur_packages: >-
   {{
     arch_terminal_aur_packages
+    + (['nct6687d-dkms-git'] if enable_nct6687 | bool else [])
     + (arch_gui_aur_packages if enable_gui | bool else [])
   }}

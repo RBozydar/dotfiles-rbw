@@ -4,6 +4,15 @@
     path: "{{ miniforge_root }}/bin/conda"
   register: miniforge_installed
 
+- name: Prepare private installer directory
+  when: not miniforge_installed.stat.exists
+  become: "{{ user_task_become | bool }}"
+  become_user: "{{ username }}"
+  ansible.builtin.file:
+    path: "{{ dotfiles_helper_dir }}"
+    state: directory
+    mode: '0700'
+
 - name: Download Miniforge3 installer
   when: not miniforge_installed.stat.exists
   ansible.builtin.get_url:
@@ -16,7 +25,7 @@
   become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
   ansible.builtin.command:
-    cmd: "{{ miniforge_installer_path }} -b -p {{ miniforge_root }}"
+    argv: ["{{ miniforge_installer_path }}", -b, -p, "{{ miniforge_root }}"]
 
 - name: Clean up Miniforge3 installer
   when: not miniforge_installed.stat.exists

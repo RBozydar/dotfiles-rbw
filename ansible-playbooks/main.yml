@@ -1,45 +1,44 @@
-- hosts: localhost
+- hosts: "{{ bootstrap_target | default('localhost') }}"
   gather_facts: true
   vars_files:
     - vars/main.yml
     - vars/ssh-auth.yml
     - vars/packages.yml
 
-  roles:
-    - role: geerlingguy.docker
-      when: ansible_facts['os_family'] == 'Debian'
-      become: yes
-      docker_users:
-        - "{{ username }}"
-    - role: geerlingguy.git
-      when:
-        - enable_git_role | bool
-        - ansible_facts['os_family'] == 'Debian'
-    - role: ansible-role-security
-      when:
-        - enable_security_role | bool
-        - ansible_facts['system'] == 'Linux'
-      become: yes
+  pre_tasks:
+    - name: Detect NVIDIA GPU
+      ansible.builtin.import_tasks: tasks/nvidia-detect.yml
+      when: ansible_facts['system'] == 'Linux'
+      tags: [always]
+
+    - name: Validate the bootstrap target before any system changes
+      ansible.builtin.import_tasks: tasks/preflight.yml
+      tags: [always]
+
+    - name: Stop before installation if shared paths conflict
+      ansible.builtin.script:
+        executable: python3
+        cmd: "files/link-home.py {{ link_arguments }} --check"
+      check_mode: false
+      changed_when: false
+      register: link_plan
+      tags: [symlinks]
+
+    - name: Show pending links in check mode
+      ansible.builtin.debug:
+        var: link_plan.stdout_lines
+      when: ansible_check_mode
+      tags: [symlinks]
 
   tasks:
-  # Base setup (packages, SSH, repo folder, antidote, zsh_secrets)
   - name: Init
-    ansible.builtin.include_tasks: initial.yml
-
-  - name: Detect NVIDIA GPU
-    ansible.builtin.include_tasks:
-      file: tasks/nvidia-detect.yml
-      apply:
-        tags:
-          - always
-    when: ansible_facts['system'] == 'Linux'
-    tags:
-      - always
+    ansible.builtin.import_tasks: initial.yml
+    tags: [init]
 
   # Distro-specific packages and repos
   - name: Ubuntu
     ansible.builtin.include_tasks: ubuntu.yml
-    when: ansible_facts['os_family'] == 'Debian'
+    when: ansible_facts['distribution'] == 'Ubuntu'
     tags:
       - always
   - name: Arch Linux
@@ -52,6 +51,22 @@
     when: ansible_facts['system'] == 'Darwin'
     tags:
       - always
+  - name: Install Docker on Ubuntu
+    ansible.builtin.import_role:
+      name: geerlingguy.docker
+    become: yes
+    vars:
+      docker_users: ["{{ username }}"]
+    when: ansible_facts['distribution'] == 'Ubuntu'
+    tags: [docker]
+
+  - name: Apply Linux security after packages and key enrollment
+    ansible.builtin.import_tasks: tasks/security.yml
+    when:
+      - target_system == 'Linux'
+      - enable_security_role | bool
+    tags: [security]
+
   - name: ONNX Runtime
     ansible.builtin.include_tasks:
       file: tasks/onnx-runtime.yml
@@ -63,50 +78,59 @@
       - ansible_facts['system'] == 'Linux'
       - enable_nvidia | bool
       - has_nvidia_gpu | default(false) | bool
+      - not ansible_check_mode
     tags:
       - nvidia
       - onnxruntime
 
   # Common tools (distro-agnostic, curl-based installers)
   - name: Go
-    ansible.builtin.include_tasks: tasks/golang.yml
+    ansible.builtin.import_tasks: tasks/golang.yml
     when: ansible_facts['system'] != 'Darwin'
     tags:
       - golang
   - name: Rust
-    ansible.builtin.include_tasks: tasks/rustup.yml
+    ansible.builtin.import_tasks: tasks/rustup.yml
     tags:
       - rust
   - name: Version managers (fnm, uv, bun)
-    ansible.builtin.include_tasks: tasks/version-managers.yml
+    ansible.builtin.import_tasks: tasks/version-managers.yml
     tags:
       - version-managers
   - name: Miniforge3
-    ansible.builtin.include_tasks: tasks/miniforge.yml
+    ansible.builtin.import_tasks: tasks/miniforge.yml
+    when: enable_miniforge | bool
     tags:
       - miniforge
 
   # Common config (after all packages installed)
   - name: Symlinks
-    ansible.builtin.include_tasks: tasks/symlinks.yml
+    ansible.builtin.import_tasks: tasks/symlinks.yml
+    when: not ansible_check_mode
     tags:
       - symlinks
   - name: Codex
-    ansible.builtin.include_tasks: tasks/codex.yml
+    ansible.builtin.import_tasks: tasks/codex.yml
     when: configure_codex | bool
     tags:
       - codex
   - name: Claude
-    ansible.builtin.include_tasks: tasks/claude.yml
+    ansible.builtin.import_tasks: tasks/claude.yml
     when: configure_claude | bool
     tags:
       - claude
   - name: Tmux
-    ansible.builtin.include_tasks: tasks/tmux.yml
+    ansible.builtin.import_tasks: tasks/tmux.yml
     tags:
       - tmux
 
   handlers:
+    - name: Restart Docker
+      become: yes
+      ansible.builtin.systemd:
+        name: docker
+        state: restarted
+
     - name: Restart NetworkManager
       become: yes
       ansible.builtin.systemd:

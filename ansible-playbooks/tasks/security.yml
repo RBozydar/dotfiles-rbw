@@ -1,0 +1,29 @@
+---
+- name: Require at least one valid authorized key before disabling password access
+  ansible.builtin.command:
+    argv: [ssh-keygen, -l, -f, "{{ user_home }}/.ssh/authorized_keys"]
+  become: "{{ user_task_become | bool }}"
+  become_user: "{{ username }}"
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Ensure SSH server is present before hardening
+  become: yes
+  ansible.builtin.package:
+    name: "{{ 'openssh-server' if ansible_facts['distribution'] == 'Ubuntu' else 'openssh' }}"
+    state: present
+
+- name: Apply the pinned security role
+  ansible.builtin.import_role:
+    name: ansible-role-security
+  become: yes
+
+- name: Apply SSH changes before proceeding with unrelated installers
+  ansible.builtin.meta: flush_handlers
+
+- name: Confirm the requested SSH port is listening locally
+  ansible.builtin.wait_for:
+    port: "{{ security_ssh_port }}"
+    timeout: 15
+  when: not ansible_check_mode

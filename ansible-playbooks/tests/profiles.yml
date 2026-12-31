@@ -1,0 +1,31 @@
+---
+- hosts: fixture
+  gather_facts: false
+  vars:
+    repo_root: /fixture/repo/dotfiles-rbw
+  vars_files:
+    - ../vars/main.yml
+    - ../vars/packages.yml
+  tasks:
+    - name: Check defaults and host-specific opt-ins
+      ansible.builtin.assert:
+        that:
+          - not enable_security_role
+          - not enable_codex_sandbox_overrides
+          - not upgrade_system_packages
+          - ssh_authorized_keys == []
+          - "'linux-cachyos-headers' not in arch_packages"
+          - "'nct6687d-dkms-git' not in aur_packages"
+          - (arch_nvidia_packages | intersect(arch_packages) | length > 0) == (enable_nvidia and has_nvidia_gpu)
+          - ("visual-studio-code-bin" in aur_packages) == enable_gui
+          - ("gcloud-cli" in macos_brew_casks) == enable_work_apps
+          - ("spotify" in macos_brew_casks) == enable_private_apps
+          - not enable_work_apps or (not enable_miniforge and not manage_personal_gitconfig)
+          - not enable_work_apps or macos_private_brew_casks | intersect(macos_brew_casks) | length == 0
+          - not enable_private_apps or macos_work_brew_packages | intersect(macos_brew_packages) | length == 0
+          - not enable_private_apps or enable_miniforge
+          - tools_path | length > 0
+          - ("--personal-git" in link_arguments) == (target_system == 'Linux' or enable_private_apps)
+          - ("--desktop" in link_arguments) == (enable_gui and target_system == 'Linux')
+          - ("--nvidia" in link_arguments) == (enable_nvidia and has_nvidia_gpu)
+          - "'--backup' not in link_arguments"

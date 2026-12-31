@@ -9,10 +9,9 @@ security_ssh_allowed_users:
 security_autoupdate_enabled: true
 security_autoupdate_reboot: "false"
 security_fail2ban_enabled: true
-ansible_ssh_user: "{{ lookup('env', 'USER') }}"
 
-username: "{{ lookup('env', 'USER') }}"
-user_home: "{{ lookup('env', 'HOME') }}"
+username: "{{ ansible_facts['user_id'] }}"
+user_home: "{{ ansible_facts['user_dir'] }}"
 target_env: "{{ ansible_facts['env'] | default({}) }}"
 target_system: "{{ ansible_facts['system'] | default('') }}"
 target_architecture: "{{ ansible_facts['architecture'] | default('') }}"
@@ -20,10 +19,8 @@ target_distribution_version: "{{ ansible_facts['distribution_version'] | default
 target_user_id: "{{ ansible_facts['user_id'] | default(username) }}"
 target_path: "{{ target_env.PATH | default('/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin') }}"
 user_task_become: "{{ target_user_id != username }}"
-repo_root: "{{ lookup('env', 'DOTFILES_REPO_ROOT') | default((playbook_dir | dirname), true) }}"
+repo_root: "{{ lookup('env', 'DOTFILES_REPO_ROOT') | default((playbook_dir | dirname), true) if ansible_connection == 'local' else '' }}"
 legacy_repo_root: "{{ user_home }}/repo/dotfiles"
-zshrc_home: "{{ user_home }}/.zshrc"
-zshrc_repo: "{{ repo_root }}/home/.zshrc"
 home_repo: "{{ repo_root }}/home"
 manage_legacy_repo_symlink: "{{ repo_root != legacy_repo_root }}"
 codex_home: "{{ target_env.CODEX_HOME | default(user_home ~ '/.codex', true) }}"
@@ -51,9 +48,8 @@ homebrew_prefix_default: >-
 homebrew_prefix: "{{ target_env.HOMEBREW_PREFIX | default(homebrew_prefix_default, true) }}"
 homebrew_bin: "{{ homebrew_prefix }}/bin/brew"
 homebrew_path_env: "{{ homebrew_prefix }}/bin:{{ target_path }}"
-yazi_bin: "{{ homebrew_prefix }}/bin/ya"
 fnm_dir: "{{ target_env.FNM_DIR | default(target_env.FNM_PATH | default(user_home ~ '/.local/share/fnm', true), true) }}"
-fnm_path_env: "{{ fnm_dir }}:{{ homebrew_path_env if target_system == 'Darwin' else target_path }}"
+tools_path: "{{ user_home }}/.local/bin:{{ user_home }}/.bun/bin:{{ fnm_dir }}:{{ homebrew_path_env if target_system == 'Darwin' else target_path }}"
 
 miniforge_root: "{{ target_env.CONDA_HOME | default(user_home ~ '/miniforge3', true) }}"
 miniforge_platform: "{{ 'MacOSX' if target_system == 'Darwin' else 'Linux' }}"
@@ -69,7 +65,7 @@ miniforge_arch: >-
   }}
 miniforge_installer_filename: "Miniforge3-{{ miniforge_platform }}-{{ miniforge_arch }}.sh"
 miniforge_installer_url: "https://github.com/conda-forge/miniforge/releases/latest/download/{{ miniforge_installer_filename }}"
-miniforge_installer_path: "/tmp/{{ miniforge_installer_filename }}"
+miniforge_installer_path: "{{ dotfiles_helper_dir }}/{{ miniforge_installer_filename }}"
 
 enable_gui: false
 enable_nvidia: false
@@ -77,5 +73,25 @@ enable_private_apps: false
 configure_macos_defaults: false
 configure_codex: true
 configure_claude: true
-enable_git_role: true
-enable_security_role: true
+enable_work_apps: false
+enable_miniforge: true
+poetry_virtualenvs_create: false
+poetry_version: "2.4.1"
+enable_security_role: false
+ssh_authorized_keys: []
+enable_codex_sandbox_overrides: false
+upgrade_system_packages: false
+enable_nct6687: false
+arch_host_packages: []
+refresh_colgrep: false
+manage_personal_gitconfig: "{{ target_system != 'Darwin' or enable_private_apps | bool }}"
+backup_existing_dotfiles: false
+
+link_arguments: >-
+  {{ user_home | quote }} {{ home_repo | quote }}
+  {{ '--legacy ' ~ (legacy_repo_root | quote) if manage_legacy_repo_symlink | bool else '' }}
+  {{ '--gui' if enable_gui | bool else '' }}
+  {{ '--desktop' if enable_gui | bool and target_system == 'Linux' else '' }}
+  {{ '--nvidia' if enable_nvidia | bool and has_nvidia_gpu | default(false) | bool else '' }}
+  {{ '--personal-git' if manage_personal_gitconfig | bool and not enable_work_apps | bool else '' }}
+  {{ '--backup' if backup_existing_dotfiles | bool else '' }}

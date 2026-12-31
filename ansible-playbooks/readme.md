@@ -6,6 +6,19 @@ desktop config, and NVIDIA-specific tooling are opt-in.
 Agent-specific guidance lives in `AGENTS.md`. Operational commands and common
 failure modes live in `RUNBOOK.md`.
 
+Read the first-run safety switches in [RUNBOOK.md](RUNBOOK.md) before applying.
+Install Galaxy dependencies, then preview shared links as your normal user.
+Use `--ask-become-pass` when sudo requires a password.
+
+```sh
+ansible-galaxy install -r requirements.yml
+ansible-playbook main.yml --tags symlinks --check
+```
+
+The default local bootstrap leaves SSH policy, SSH key enrollment, system
+upgrades, hardware-specific fan control and global namespace overrides opt-in.
+Conflicting dotfiles stop the run unless you request backups.
+
 Run the default local bootstrap from this directory:
 
 ```sh
@@ -24,14 +37,15 @@ The workstation vars currently enable:
 - `enable_gui`
 - `enable_nvidia`
 
-Run a work Mac profile when the machine should get GUI apps/config but no
-personal apps:
+Run a work Mac profile when the machine should get GUI apps/config plus
+work-only apps, local Git identity and no personal apps:
 
 ```sh
 ansible-playbook main.yml --extra-vars "@vars/macos-work.yml"
 ```
 
-Run a private Mac profile when the machine should also get personal GUI apps:
+Run a private Mac profile when the machine should get common apps plus personal
+GUI apps:
 
 ```sh
 ansible-playbook main.yml --extra-vars "@vars/macos-private.yml"
@@ -54,7 +68,7 @@ You can also pass either flag directly for one-off runs:
 ansible-playbook main.yml -e enable_gui=true -e enable_nvidia=false -e enable_private_apps=false
 ```
 
-The main play targets `localhost`, so inventory `host_vars` are not used for
+The main play defaults to `localhost`, so inventory `host_vars` are not used for
 the normal local bootstrap path.
 
 Codex setup is enabled by `configure_codex`. It symlinks shared pets into

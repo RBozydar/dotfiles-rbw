@@ -41,6 +41,7 @@
       - -qr
       - "{{ home_repo }}/codex/pets/{{ item.item }}"
       - "{{ codex_home }}/pets/{{ item.item }}"
+  check_mode: false
   register: codex_pet_directory_diffs
   changed_when: false
   failed_when: false
@@ -88,7 +89,7 @@
     src: "{{ home_repo }}/codex/pets/{{ item }}"
     dest: "{{ codex_home }}/pets/{{ item }}"
     state: link
-    force: yes
+    force: no
   loop: "{{ codex_shared_pets }}"
   tags:
     - codex
@@ -121,11 +122,14 @@
   become_user: "{{ username }}"
   ansible.builtin.command:
     argv:
-      - python3
+      - uv
+      - run
+      - --no-project
       - "{{ codex_merge_config_script }}"
       - "{{ codex_config_path }}"
   environment:
     HOME: "{{ user_home }}"
+    PATH: "{{ user_home }}/.local/bin:{{ homebrew_path_env }}"
   register: codex_config_merge
   changed_when: codex_config_merge.stdout == "changed"
   tags:

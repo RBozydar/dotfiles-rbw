@@ -4,6 +4,7 @@
     community.general.pacman:
       update_cache: yes
       upgrade: yes
+    when: upgrade_system_packages | bool
 
   - name: Install arch packages
     become: yes
@@ -13,40 +14,48 @@
     tags:
       - packages
 
-  - name: Create the aur_builder user
+  - name: Install selected AUR packages
+    tags: [aur]
     become: yes
-    ansible.builtin.user:
-      name: aur_builder
-      create_home: yes
-      group: wheel
+    block:
+      - name: Create an unprivileged build account
+        ansible.builtin.user:
+          name: aur_builder
+          create_home: yes
+          shell: /usr/bin/nologin
 
-  - name: Allow aur_builder to run sudo pacman without a password
-    become: yes
-    ansible.builtin.lineinfile:
-      path: /etc/sudoers.d/11-install-aur_builder
-      line: 'aur_builder ALL=(ALL) NOPASSWD: /usr/bin/pacman'
-      create: yes
-      validate: 'visudo -cf %s'
+      - name: Remove VS Code OSS only for the selected replacement
+        community.general.pacman:
+          name: code
+          state: absent
+        when: "'visual-studio-code-bin' in aur_packages"
 
-  - name: Remove VS Code OSS (conflicts with proprietary VS Code)
-    become: yes
-    community.general.pacman:
-      name: code
-      state: absent
-    ignore_errors: yes
+      - name: Permit pacman during the build
+        ansible.builtin.lineinfile:
+          path: /etc/sudoers.d/11-install-aur_builder
+          line: 'aur_builder ALL=(ALL) NOPASSWD: /usr/bin/pacman'
+          create: yes
+          mode: '0440'
+          validate: 'visudo -cf %s'
 
-  - name: Install AUR packages
-    kewlfft.aur.aur:
-      name: "{{ aur_packages }}"
-      use: makepkg
-      state: present
-    become: yes
-    become_user: aur_builder
-    tags:
-      - aur
+      - name: Build AUR packages as the unprivileged user
+        become_user: aur_builder
+        kewlfft.aur.aur:
+          name: "{{ aur_packages }}"
+          use: makepkg
+          state: present
+        when: not ansible_check_mode
+    always:
+      - name: Revoke the bootstrap pacman grant
+        ansible.builtin.lineinfile:
+          path: /etc/sudoers.d/11-install-aur_builder
+          line: 'aur_builder ALL=(ALL) NOPASSWD: /usr/bin/pacman'
+          state: absent
+          validate: 'visudo -cf %s'
 
   - name: Configure NCT6687 fan control support
-    ansible.builtin.include_tasks: tasks/nct6687-arch.yml
+    ansible.builtin.import_tasks: tasks/nct6687-arch.yml
+    when: enable_nct6687 | bool
     tags:
       - hwmon
       - fans
@@ -57,6 +66,7 @@
       name: "{{ username }}"
       groups: docker
       append: true
+    tags: [docker]
 
   - name: Enable and start Docker
     become: yes
@@ -67,6 +77,10 @@
     tags:
       - docker
 
+  - name: Identify the active network manager
+    ansible.builtin.service_facts:
+    tags: [docker, networkmanager]
+
   - name: Keep Docker bridges unmanaged by NetworkManager
     become: yes
     ansible.builtin.copy:
@@ -75,6 +89,7 @@
       owner: root
       group: root
       mode: '0644'
+    when: ansible_facts.services.get('NetworkManager.service', {}).get('state') == 'running'
     notify: Restart NetworkManager
     tags:
       - docker
@@ -91,23 +106,3 @@
       - has_nvidia_gpu | default(false) | bool
     tags:
       - nvidia
-
-  - name: Install yazi piper plugin
-    become: yes
-    become_user: "{{ username }}"
-    ansible.builtin.command:
-      cmd: ya pkg add yazi-rs/plugins:piper
-    register: yazi_plugin_result
-    changed_when: "'already exists' not in yazi_plugin_result.stderr"
-    failed_when: "yazi_plugin_result.rc != 0 and 'already exists' not in yazi_plugin_result.stderr"
-    tags:
-      - yazi
-
-  - name: Install yazi plugins
-    become: yes
-    become_user: "{{ username }}"
-    ansible.builtin.command:
-      cmd: ya pkg install
-    changed_when: true
-    tags:
-      - yazi
