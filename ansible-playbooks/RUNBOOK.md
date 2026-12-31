@@ -200,13 +200,13 @@ existing OpenSSH aliases, accounts and ports. Check host fingerprints and
 confirm key login first. Keep a second session and console access available.
 The play does not install keys or run the workstation bootstrap.
 
-Both this play and the bootstrap security role read the authentication
-policy from `vars/ssh-auth.yml`. Change it there to keep them in sync. The
-role also sets the port, user allowlist and sudo rules during bootstrap.
-The homelab play limits changes to authentication and leaves those settings
-alone.
+Both plays use the security role’s `ssh_auth` task and read policy from
+`vars/ssh-auth.yml`. The homelab play skips port, allowlist, sudoers and
+package tasks. Refresh an older Galaxy install before running it. Run the
+following from `ansible-playbooks/` to update just this role.
 
 ```sh
+ansible-galaxy role install --force -p ./roles -r security-role.yml
 ansible-playbook -i homelab.yml ssh.yml --list-hosts
 ansible-playbook -i homelab.yml ssh.yml --check --diff --limit proxmox
 ansible-playbook -i homelab.yml ssh.yml --limit Prox-M720

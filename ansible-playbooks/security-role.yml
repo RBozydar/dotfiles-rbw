@@ -1,0 +1,5 @@
+---
+- name: ansible-role-security
+  src: https://github.com/RBozydar/ansible-role-security.git
+  scm: git
+  version: "15975c7ecb738991232e828ce020d9606d14806c"

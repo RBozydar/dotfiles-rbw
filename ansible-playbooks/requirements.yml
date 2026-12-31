@@ -2,8 +2,7 @@
 roles:
   - src: geerlingguy.docker
   - src: geerlingguy.git
-  # - src: geerlingguy.security
-  - src: https://github.com/RBozydar/ansible-role-security
+  - include: security-role.yml
   - src: githubixx.ansible_role_wireguard
   - src: gantsign.visual-studio-code
 
