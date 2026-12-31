@@ -2,7 +2,6 @@
   gather_facts: true
   vars_files:
     - vars/main.yml
-    - vars/ssh-auth.yml
     - vars/packages.yml
 
   pre_tasks:

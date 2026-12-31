@@ -1,5 +1,0 @@
----
-# Shared by the full bootstrap and the security role authentication-only entry point.
-security_ssh_password_authentication: "no"
-security_ssh_challenge_response_auth: "no"
-security_ssh_permit_root_login: "{{ 'prohibit-password' if 'proxmox' in group_names else 'no' }}"

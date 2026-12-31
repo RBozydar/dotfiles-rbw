@@ -14,7 +14,7 @@
     name: "{{ 'openssh-server' if ansible_facts['distribution'] == 'Ubuntu' else 'openssh' }}"
     state: present
 
-- name: Apply the pinned security role
+- name: Apply the security role
   ansible.builtin.import_role:
     name: ansible-role-security
   become: yes

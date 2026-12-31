@@ -2,7 +2,10 @@
 roles:
   - src: geerlingguy.docker
     version: "8.0.0"
-  - include: security-role.yml
+  - name: ansible-role-security
+    src: https://github.com/RBozydar/ansible-role-security.git
+    scm: git
+    version: master
 
 collections:
   - name: ansible.posix

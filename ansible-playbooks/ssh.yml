@@ -4,11 +4,11 @@
   serial: 1
   any_errors_fatal: true
   gather_facts: false
-  become: yes
+  become: "{{ login_uid.stdout != '0' }}"
   vars:
     security_ssh_restart_handler_state: reloaded
   vars_files:
-    - vars/ssh-auth.yml
+    - vars/main.yml
 
   tasks:
     - name: Confirm the SSH account will still be allowed after reload

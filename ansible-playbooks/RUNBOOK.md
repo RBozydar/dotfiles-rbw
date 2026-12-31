@@ -12,7 +12,7 @@ configured mirror. CUDA on Ubuntu requires 24.04. Install Xcode Command Line
 Tools before Git on a fresh Mac (`xcode-select --install`).
 
 Install Ansible Core in a Python environment supported by that release.
-The test workflow uses Python 3.13 and ansible-core 2.22.1. Install the pinned
+The test workflow uses Python 3.13 and ansible-core 2.22.1. Install the required
 roles and collections before full syntax or check-mode runs.
 
 ```sh
@@ -261,12 +261,13 @@ confirm key login first. Keep a second session and console access available.
 The play does not install keys or run the workstation bootstrap.
 
 Both plays use the security role’s `ssh_auth` task and read policy from
-`vars/ssh-auth.yml`. The homelab play skips port, allowlist, sudoers and
-package tasks. Refresh an older Galaxy install before running it. Run the
+`vars/main.yml`. The homelab play skips port, allowlist, sudoers and
+package tasks. The security role follows the fork’s `master` branch. Galaxy
+keeps its installed copy until you refresh it. Run the
 following from `ansible-playbooks/` to update just this role.
 
 ```sh
-ansible-galaxy role install --force -p ./roles -r security-role.yml
+ansible-galaxy role install --force -p ./roles -r requirements.yml ansible-role-security
 ansible-playbook -i homelab.yml ssh.yml --list-hosts
 ansible-playbook -i homelab.yml ssh.yml --check --diff --limit proxmox
 ansible-playbook -i homelab.yml ssh.yml --limit Prox-M720
