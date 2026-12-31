@@ -5,6 +5,8 @@
   any_errors_fatal: true
   gather_facts: false
   become: yes
+  vars_files:
+    - vars/ssh-auth.yml
 
   tasks:
     - name: Confirm the SSH account will still be allowed after reload
@@ -15,7 +17,7 @@
       changed_when: false
       failed_when: >-
         login_uid.rc != 0 or
-        (login_uid.stdout == '0' and 'proxmox' not in group_names)
+        (login_uid.stdout == '0' and security_ssh_permit_root_login == 'no')
 
     - name: Set authentication policy before distribution defaults and includes
       ansible.builtin.blockinfile:
@@ -24,9 +26,9 @@
         marker: "# {mark} ANSIBLE MANAGED HOMELAB SSH"
         block: |
           PubkeyAuthentication yes
-          PasswordAuthentication no
-          KbdInteractiveAuthentication no
-          PermitRootLogin {{ 'prohibit-password' if 'proxmox' in group_names else 'no' }}
+          PasswordAuthentication {{ security_ssh_password_authentication }}
+          KbdInteractiveAuthentication {{ security_ssh_challenge_response_auth }}
+          PermitRootLogin {{ security_ssh_permit_root_login }}
         backup: true
         validate: /usr/sbin/sshd -t -f %s
       notify: Reload SSH

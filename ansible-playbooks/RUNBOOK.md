@@ -200,6 +200,12 @@ existing OpenSSH aliases, accounts and ports. Check host fingerprints and
 confirm key login first. Keep a second session and console access available.
 The play does not install keys or run the workstation bootstrap.
 
+Both this play and the bootstrap security role read the authentication
+policy from `vars/ssh-auth.yml`. Change it there to keep them in sync. The
+role also sets the port, user allowlist and sudo rules during bootstrap.
+The homelab play limits changes to authentication and leaves those settings
+alone.
+
 ```sh
 ansible-playbook -i homelab.yml ssh.yml --list-hosts
 ansible-playbook -i homelab.yml ssh.yml --check --diff --limit proxmox
