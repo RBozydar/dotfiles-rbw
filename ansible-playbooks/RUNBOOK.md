@@ -192,3 +192,32 @@ is replaced with the feature set selected for the current machine.
   full-file symlinks for machine-local settings.
 - Review comment churn: apply only feedback that fixes a real issue for this
   personal dotfiles workflow.
+
+## Homelab SSH policy
+
+Run `ssh.yml` from the controller with the dedicated inventory. It uses the
+existing OpenSSH aliases, accounts and ports. Check host fingerprints and
+confirm key login first. Keep a second session and console access available.
+The play does not install keys or run the workstation bootstrap.
+
+```sh
+ansible-playbook -i homelab.yml ssh.yml --list-hosts
+ansible-playbook -i homelab.yml ssh.yml --check --diff --limit proxmox
+ansible-playbook -i homelab.yml ssh.yml --limit Prox-M720
+ansible-playbook -i homelab.yml ssh.yml --limit proxmox
+ansible-playbook -i homelab.yml ssh.yml --limit ubuntu_vms --ask-become-pass
+```
+
+Omit `--limit` to run all four hosts with one sudo password. If the Ubuntu
+passwords differ, run each alias separately. Check mode previews edits.
+On apply, Ansible backs up changed files, validates the candidate with
+`sshd -t`, reloads SSH and checks a fresh login before the next host.
+If login fails, restore the previous file from the timestamped backup using
+the open session or console, validate with `sudo sshd -t` and reload with
+`sudo systemctl reload ssh`.
+
+Ubuntu VMs deny direct root login. Proxmox keeps root public-key access for
+administration and cluster operations. Both disable password and
+keyboard-interactive SSH login. Confirm the effective settings on each host
+with `sudo sshd -T`, including any account-specific `Match` exceptions via
+`sshd -T -C`. Keep TrueNAS on its appliance-managed configuration.
