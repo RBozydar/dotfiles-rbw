@@ -56,7 +56,7 @@ jobs:
             - name: Install Qt and shell tooling
               run: |
                   sudo apt-get update
-                  sudo apt-get install -y qt6-base-dev-tools qt6-declarative-dev-tools shellcheck shfmt
+                  sudo apt-get install -y qt6-base-dev-tools qt6-declarative-dev-tools ripgrep shellcheck shfmt
 
             - name: Install Node tooling
               run: npm ci
