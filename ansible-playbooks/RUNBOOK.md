@@ -232,6 +232,9 @@ Run `sh tests/verify.sh` with uv and Galaxy dependencies installed. This
 checks the helper fixtures, active plays, dynamic includes, guest targeting
 and synthetic profile assertions without provisioning a host. Vagrant uses
 the explicit `default` guest and syncs the home tree before provisioning.
+Only Vagrant uses SSH `accept-new` for the first connection. If a rebuilt
+guest presents a changed key, verify the guest identity before updating
+its known-hosts entry. Homelab hosts still require a known key up front.
 
 Parse YAML vars/tasks:
 

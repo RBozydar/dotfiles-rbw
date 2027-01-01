@@ -80,6 +80,24 @@ trust_level = "trusted"
             self.run_helper(*self.link_args(**mapping), "--backup", success=False)
             self.assertEqual(list(self.home.iterdir()), [])
 
+    def test_blocked_parent_stops_before_any_links_or_backups(self) -> None:
+        blocked = self.home / ".config/gh"
+        blocked.parent.mkdir()
+        blocked.write_text("local")
+        args = self.link_args(**{".config/gh/nested/config.yml": "config/gh/config.yml"})
+        self.run_helper(*args, success=False)
+        first = self.home / ".zshrc"
+        self.assertFalse(first.is_symlink())
+        first.write_text("original")
+        self.run_helper(*args, "--backup", success=False)
+        self.assertEqual(first.read_text(), "original")
+        self.assertEqual(blocked.read_text(), "local")
+        self.assertFalse(list(self.home.glob(".dotfiles-backup-*")))
+        blocked.unlink()
+        blocked.symlink_to(self.home / "missing")
+        self.run_helper(*args, "--backup", success=False)
+        self.assertFalse(first.is_symlink())
+
     def test_legacy_checkout_is_never_replaced(self) -> None:
         checkout = self.home / "repo/dotfiles"
         checkout.mkdir(parents=True)

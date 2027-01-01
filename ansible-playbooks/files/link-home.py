@@ -34,6 +34,11 @@ def plan(args: argparse.Namespace) -> dict[Path, Path]:
     for dest, source in links.items():
         if any(parent in links for parent in dest.parents):
             raise ValueError(f"Overlapping link destinations: {dest}")
+        for directory in dest.parents:
+            if directory == args.home:
+                break
+            if (directory.exists() or directory.is_symlink()) and not directory.is_dir():
+                raise ValueError(f"Destination parent is not a directory: {directory}")
         resolved = source.resolve(strict=True)
         parent = dest.parent.resolve()
         if args.home.resolve() not in (parent, *parent.parents):
