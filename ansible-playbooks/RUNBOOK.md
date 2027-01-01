@@ -4,16 +4,43 @@ Use this runbook when applying or changing the playbooks.
 
 ## Setup
 
-Run from `ansible-playbooks/` as the account that will own the files. Use
-`--ask-become-pass` on systems with passworded sudo. Do not run the whole play
-under sudo. The supported targets are x86-64 Ubuntu and Arch-family Linux,
-and macOS. Ubuntu needs the Universe and Multiverse components on the host's
-configured mirror. CUDA on Ubuntu requires 24.04. Install Xcode Command Line
-Tools before Git on a fresh Mac (`xcode-select --install`).
+From a trusted checkout, run `./bootstrap.sh` in `ansible-playbooks/`. Use the
+account that will own the files. Only Proxmox VE runs locally as root. Use
+`--ask-become-pass` on accounts that need a sudo password.
 
-Install Ansible Core in a Python environment supported by that release.
-The test workflow uses Python 3.13 and ansible-core 2.22.1. Install the required
-roles and collections before full syntax or check-mode runs.
+```sh
+./bootstrap.sh --tags symlinks --check
+./bootstrap.sh --ask-become-pass
+./bootstrap.sh --ask-become-pass -e @vars/workstation.yml
+./bootstrap.sh --ask-become-pass -e @vars/macos-work.yml
+./bootstrap.sh --ask-become-pass -e @vars/macos-private.yml
+```
+
+Choose one profile. Pass its `-e` flag during the preview too. The wrapper
+forwards options to `ansible-playbook main.yml` and resolves paths from the
+playbook directory. Even with `--check`, the wrapper installs missing controller
+dependencies and Galaxy content. Use an existing Ansible setup for a read-only
+link preview.
+
+- Debian 12+ uses Debian's Ansible Core, python3-apt, Git, CA certificates
+  and just the security role. Keep the system's APT sources usable.
+- Ubuntu, Arch, CachyOS and macOS use uv, managed Python 3.13 and an isolated
+  Ansible Core 2.22.1 under `~/.local/share/dotfiles-rbw/bootstrap/venv`.
+  The wrapper installs uv from Astral if missing. Activate the environment
+  for direct Ansible commands with
+  `. ~/.local/share/dotfiles-rbw/bootstrap/venv/bin/activate`.
+- Linux targets are x86-64. Ubuntu needs Universe and Multiverse enabled.
+  CUDA on Ubuntu requires 24.04. Start Arch and CachyOS from a current system.
+- On a fresh Mac, unpack the repository archive if Git is unavailable.
+  The wrapper installs only Galaxy collections on macOS. Ansible checks
+  the active developer directory, launches Apple's Command Line Tools installer
+  when needed and waits up to 30 minutes for you to approve and finish it.
+  Use `./bootstrap.sh --tags xcode` to do that step alone. Check mode skips
+  the prompt. Full Xcode is optional. If Homebrew needs sudo, run `sudo -v`
+  just before setup.
+
+For a separate Ansible installation or to run the full test suite, install
+the roles and collections after Git is available.
 
 ```sh
 ansible-galaxy install -r requirements.yml
@@ -26,6 +53,36 @@ its temp paths:
 export ANSIBLE_LOCAL_TEMP=/private/tmp/ansible-local
 export ANSIBLE_REMOTE_TEMP=/tmp/ansible-remote
 ```
+
+## Debian and Proxmox VE
+
+Both use the minimal server profile. Proxmox is detected by `/usr/bin/pveversion`
+on Debian. A Debian guest runs as a normal user even when its host runs Proxmox.
+Use a root-owned checkout on the hypervisor. Run the following locally as root
+on Proxmox, or add `--ask-become-pass` on plain Debian when needed.
+
+```sh
+./bootstrap.sh --check --diff
+./bootstrap.sh
+```
+
+This installs btop, htop, jq, mc, rsync and tmux and links only the two monitor
+configs. It leaves the shell, repositories, system upgrades and developer tools
+alone. GUI, GPU, upgrade and key enrollment requests are rejected. Existing
+files follow the backup rules below. Use `--tags packages` to skip links.
+
+SSH is unchanged by default. For local authentication hardening, verify a
+working key login first, keep console access and a second session, then run
+
+```sh
+./bootstrap.sh --tags security -e enable_security_role=true --check --diff
+./bootstrap.sh --tags security -e enable_security_role=true
+```
+
+This requires an existing SSH server and an authorized key for the account.
+It preserves the port and allowlists, disables SSH passwords and retains root
+key login on Proxmox only. Test a new connection before closing the session.
+For a remote rollout, see [Homelab SSH policy](#homelab-ssh-policy).
 
 ## First run and safety switches
 
@@ -45,7 +102,7 @@ export ANSIBLE_REMOTE_TEMP=/tmp/ansible-remote
 - No SSH keys are enrolled by default. Supply a list of public keys in
   `ssh_authorized_keys` via a local vars file if needed. Work Macs skip key
   enrollment. Run enrollment separately and confirm a fresh key login.
-- The full Linux security role is opt-in. It also manages Fail2Ban, automatic
+- On Ubuntu and Arch the opt-in full security role manages Fail2Ban, automatic
   updates, port 666 and the user allowlist. Check firewall access, keep
   console access and a second session, and verify key login first. Then run
   `ansible-playbook main.yml --tags security -e enable_security_role=true`
@@ -68,6 +125,11 @@ export ANSIBLE_REMOTE_TEMP=/tmp/ansible-remote
   leaves existing settings in place.
 
 ## Profiles
+
+Edit `vars/links.yml` to change the symlinks for each profile. Destinations
+are relative to the user's home and sources are relative to the checkout's
+`home/` directory. The Python helper checks paths, preserves conflicts on
+request and creates the links.
 
 Run from `ansible-playbooks/`.
 
@@ -139,7 +201,6 @@ Check local overlays and merge-managed app config:
 test -f ~/.zsh_local && sed -n '1,160p' ~/.zsh_local
 test -f ~/.zsh_secrets && echo "~/.zsh_secrets exists"
 test -f ~/.codex/config.toml && sed -n '1,160p' ~/.codex/config.toml
-test -f ~/.claude/settings.json && python3 -m json.tool ~/.claude/settings.json >/dev/null
 ```
 
 Do not copy secrets or work-internal details into the repo.
@@ -182,7 +243,7 @@ Check shell and Python helpers:
 
 ```sh
 sh -n files/macos/defaults.sh
-python3 -m py_compile files/codex/merge-config.py files/claude/merge-settings.py
+python3 -m py_compile files/codex/merge-config.py
 ```
 
 Run a full syntax check when roles and collections are available:
@@ -212,7 +273,6 @@ For merge-managed config:
 
 ```sh
 test -f ~/.codex/config.toml && sed -n '1,160p' ~/.codex/config.toml
-test -f ~/.claude/settings.json && python3 -m json.tool ~/.claude/settings.json >/dev/null
 ```
 
 For shell startup:
@@ -248,7 +308,7 @@ Cargo checks the requested feature set during normal installation. Use
   `user_task_become`.
 - Unsupported macOS cask: gate by OS version or architecture instead of letting
   one cask fail the whole cask task.
-- Codex or Claude config conflicts: keep using merge helpers; do not reintroduce
+- Codex merge conflicts should be resolved locally. Avoid
   full-file symlinks for machine-local settings.
 - Review comment churn: apply only feedback that fixes a real issue for this
   personal dotfiles workflow.

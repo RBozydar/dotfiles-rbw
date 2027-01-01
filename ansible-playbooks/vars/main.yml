@@ -3,7 +3,7 @@ security_ssh_port: 666
 security_ssh_pubkey_authentication: "yes"
 security_ssh_password_authentication: "no"
 security_ssh_challenge_response_auth: "no"
-security_ssh_permit_root_login: "{{ 'prohibit-password' if 'proxmox' in group_names else 'no' }}"
+security_ssh_permit_root_login: "{{ 'prohibit-password' if 'proxmox' in group_names or is_proxmox else 'no' }}"
 security_ssh_usedns: "no"
 security_ssh_permit_empty_password: "no"
 security_ssh_gss_api_authentication: "no"
@@ -14,6 +14,8 @@ security_autoupdate_enabled: true
 security_autoupdate_reboot: "false"
 security_fail2ban_enabled: true
 
+is_proxmox: "{{ pve_tool.stat.executable | default(false) | bool }}"
+debian_server: "{{ ansible_facts['distribution'] | default('') == 'Debian' or is_proxmox }}"
 username: "{{ ansible_facts['user_id'] }}"
 user_home: "{{ ansible_facts['user_dir'] }}"
 target_env: "{{ ansible_facts['env'] | default({}) }}"
@@ -26,7 +28,7 @@ user_task_become: "{{ target_user_id != username }}"
 repo_root: "{{ lookup('env', 'DOTFILES_REPO_ROOT') | default((playbook_dir | dirname), true) if ansible_connection == 'local' else '' }}"
 legacy_repo_root: "{{ user_home }}/repo/dotfiles"
 home_repo: "{{ repo_root }}/home"
-manage_legacy_repo_symlink: "{{ repo_root != legacy_repo_root }}"
+manage_legacy_repo_symlink: "{{ not debian_server and repo_root != legacy_repo_root }}"
 codex_home: "{{ target_env.CODEX_HOME | default(user_home ~ '/.codex', true) }}"
 codex_config_path: "{{ codex_home }}/config.toml"
 codex_shared_pets:
@@ -35,11 +37,6 @@ codex_shared_pets:
 dotfiles_helper_dir: "{{ user_home }}/.local/share/dotfiles-rbw/ansible"
 codex_merge_config_script_source: "{{ playbook_dir }}/files/codex/merge-config.py"
 codex_merge_config_script: "{{ dotfiles_helper_dir }}/merge-codex-config.py"
-claude_home: "{{ user_home }}/.claude"
-claude_settings_path: "{{ claude_home }}/settings.json"
-claude_shared_settings_path: "{{ home_repo }}/config/claude/settings.json"
-claude_merge_settings_script_source: "{{ playbook_dir }}/files/claude/merge-settings.py"
-claude_merge_settings_script: "{{ dotfiles_helper_dir }}/merge-claude-settings.py"
 
 homebrew_prefix_default: >-
   {{
@@ -76,7 +73,6 @@ enable_nvidia: false
 enable_private_apps: false
 configure_macos_defaults: false
 configure_codex: true
-configure_claude: true
 enable_work_apps: false
 enable_miniforge: true
 poetry_virtualenvs_create: false
@@ -88,14 +84,5 @@ upgrade_system_packages: false
 enable_nct6687: false
 arch_host_packages: []
 refresh_colgrep: false
-manage_personal_gitconfig: "{{ target_system != 'Darwin' or enable_private_apps | bool }}"
+manage_personal_gitconfig: "{{ not debian_server and (target_system != 'Darwin' or enable_private_apps | bool) }}"
 backup_existing_dotfiles: false
-
-link_arguments: >-
-  {{ user_home | quote }} {{ home_repo | quote }}
-  {{ '--legacy ' ~ (legacy_repo_root | quote) if manage_legacy_repo_symlink | bool else '' }}
-  {{ '--gui' if enable_gui | bool else '' }}
-  {{ '--desktop' if enable_gui | bool and target_system == 'Linux' else '' }}
-  {{ '--nvidia' if enable_nvidia | bool and has_nvidia_gpu | default(false) | bool else '' }}
-  {{ '--personal-git' if manage_personal_gitconfig | bool and not enable_work_apps | bool else '' }}
-  {{ '--backup' if backup_existing_dotfiles | bool else '' }}

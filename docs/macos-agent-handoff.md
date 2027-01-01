@@ -24,7 +24,6 @@ Check shell/config state separately:
 test -f ~/.zsh_local && sed -n '1,160p' ~/.zsh_local
 test -f ~/.zsh_secrets && echo "~/.zsh_secrets exists"
 test -f ~/.codex/config.toml && sed -n '1,160p' ~/.codex/config.toml
-test -f ~/.claude/settings.json && python3 -m json.tool ~/.claude/settings.json >/dev/null
 ```
 
 Do not copy secrets, employer-internal URLs, VPN profiles, tokens, local project
@@ -32,14 +31,16 @@ paths, or license data into the repo.
 
 ## Choose The Profile
 
-From `ansible-playbooks/`:
+Run from `ansible-playbooks/`. On a fresh Mac you can unpack a repository
+archive and let Ansible request Apple's Command Line Tools. Approve the
+installer on the Mac when prompted.
 
 ```sh
 # Work Mac: common GUI apps and tooling, no personal/private apps.
-ansible-playbook main.yml --extra-vars "@vars/macos-work.yml"
+./bootstrap.sh --ask-become-pass --extra-vars "@vars/macos-work.yml"
 
 # Private Mac: work-safe common setup plus personal/private apps.
-ansible-playbook main.yml --extra-vars "@vars/macos-private.yml"
+./bootstrap.sh --ask-become-pass --extra-vars "@vars/macos-private.yml"
 ```
 
 Use `-e configure_macos_defaults=false` when you only want package/config
@@ -100,7 +101,7 @@ Then run focused syntax checks from the repo root:
 ruby -ryaml -e 'ARGV.each { |p| YAML.load_file(p); puts p }' ansible-playbooks/vars/*.yml ansible-playbooks/tasks/*.yml
 zsh -n home/.zshrc home/.zsh_exports
 sh -n ansible-playbooks/files/macos/defaults.sh
-python3 -m py_compile ansible-playbooks/files/codex/merge-config.py ansible-playbooks/files/claude/merge-settings.py
+python3 -m py_compile ansible-playbooks/files/codex/merge-config.py
 git diff --check
 ```
 
@@ -115,9 +116,8 @@ After applying a profile, verify the managed tools and merge-based configs:
 zsh -lic 'command -v brew rg bat eza shellcheck tree watch colima docker'
 zsh -lic 'command -v fnm node npm uv bun'
 test -f ~/.codex/config.toml && sed -n '1,160p' ~/.codex/config.toml
-test -f ~/.claude/settings.json && python3 -m json.tool ~/.claude/settings.json >/dev/null
 ```
 
-Codex and Claude settings are merged, not fully symlinked. Shared repo defaults
+Codex settings are merged, not fully symlinked. Shared repo defaults
 should be curated and portable; machine-specific auth, caches, trust state,
 marketplaces, and app paths should remain local.

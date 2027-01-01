@@ -1,3 +1,11 @@
+debian_server_packages:
+  - btop
+  - htop
+  - jq
+  - mc
+  - rsync
+  - tmux
+
 base_terminal_packages:
   - git
   - curl
@@ -225,7 +233,6 @@ macos_brew_casks: >-
   }}
 
 common_npm_packages:
-  - "@anthropic-ai/claude-code"
   - "@google/gemini-cli"
   - "@openai/codex"
 work_npm_packages:
@@ -235,8 +242,6 @@ work_npm_packages:
 npm_global_packages: "{{ common_npm_packages + (work_npm_packages if enable_work_apps | bool else []) }}"
 
 uv_tools:
-  - package: claude-monitor
-    executable: claude-monitor
   - package: harbor
     executable: harbor
   - package: llama-benchy

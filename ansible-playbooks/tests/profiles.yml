@@ -1,11 +1,10 @@
 ---
 - hosts: fixture
   gather_facts: false
-  vars:
-    repo_root: /fixture/repo/dotfiles-rbw
   vars_files:
     - ../vars/main.yml
     - ../vars/packages.yml
+    - ../vars/links.yml
   tasks:
     - name: Check defaults and host-specific opt-ins
       ansible.builtin.assert:
@@ -25,7 +24,17 @@
           - not enable_private_apps or macos_work_brew_packages | intersect(macos_brew_packages) | length == 0
           - not enable_private_apps or enable_miniforge
           - tools_path | length > 0
-          - ("--personal-git" in link_arguments) == (target_system == 'Linux' or enable_private_apps)
-          - ("--desktop" in link_arguments) == (enable_gui and target_system == 'Linux')
-          - ("--nvidia" in link_arguments) == (enable_nvidia and has_nvidia_gpu)
+          - (".gitconfig" in home_links) == (target_system == 'Linux' or enable_private_apps)
+          - (".config/hypr" in home_links) == (enable_gui and target_system == 'Linux')
+          - (".config/pip" in home_links) == (enable_nvidia and has_nvidia_gpu)
+          - (".config/ghostty/config" in home_links) == enable_gui
+          - (".gitconfig" in forbidden_links) == enable_work_apps
           - "'--backup' not in link_arguments"
+
+    - name: Check all selected sources using the real Ansible arguments
+      connection: local
+      ansible.builtin.script:
+        executable: python3
+        cmd: "../files/link-home.py {{ link_arguments }} --check"
+      check_mode: false
+      changed_when: false

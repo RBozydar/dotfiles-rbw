@@ -3,7 +3,7 @@
   become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
   ansible.builtin.script:
-    executable: python3
+    executable: "{{ ansible_facts['python']['executable'] | quote }}"
     cmd: "files/link-home.py {{ link_arguments }}"
   register: dotfile_links
   changed_when: dotfile_links.stdout | trim | length > 0

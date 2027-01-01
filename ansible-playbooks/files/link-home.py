@@ -4,45 +4,36 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import tempfile
 from pathlib import Path
 
-SHARED = (
-    ".zshrc", ".zsh_aliases", ".zsh_exports", ".zsh_plugins.txt",
-    ".gitignore_global", ".nanorc", ".tmux.conf", ".tmux/custom_modules",
-    ".config/btop", ".config/gh/config.yml", ".config/htop",
-    ".config/mc/ini", ".config/mc/panels.ini", ".config/glow",
-    ".config/yazi/yazi.toml", ".config/yazi/package.toml", ".config/yazi/plugins",
-    ".config/ccstatusline",
-)
-DESKTOP = (".config/quickshell", ".config/hypr", ".config/gtk-3.0/settings.ini")
+
+def relative_path(name: str) -> Path:
+    path = Path(name)
+    if path.is_absolute() or not path.parts or ".." in path.parts:
+        raise ValueError(f"Expected a relative path without traversal: {name}")
+    return path
 
 
 def plan(args: argparse.Namespace) -> dict[Path, Path]:
-    """Return only missing or conflicting links after validating every path."""
-    names = list(SHARED)
-    if args.gui:
-        names.append(".config/ghostty/config")
-    if args.desktop:
-        names.extend(DESKTOP)
-    if args.nvidia:
-        names.append(".config/pip")
-    git_config = args.home / ".gitconfig"
-    if args.personal_git:
-        names.append(".gitconfig")
-    elif git_config.is_symlink() and git_config.resolve() == (args.source / ".gitconfig").resolve():
-        raise ValueError("Replace the previous personal .gitconfig link with a local config first")
+    """Validate the complete Ansible mapping before adopting any paths."""
+    for name, target in args.forbidden.items():
+        dest = args.home / relative_path(name)
+        if dest.is_symlink() and dest.resolve() == (args.source / relative_path(target)).resolve():
+            raise ValueError(f"Replace the previous shared link with a local config first: {dest}")
     links = {
-        args.home / name: args.source / name[1:] if name.startswith(".config/") else args.source / name
-        for name in names
+        args.home / relative_path(name): args.source / relative_path(target)
+        for name, target in args.links.items()
     }
-    links[args.home / ".zsh_utils_git-worktree"] = args.source / "utils/git-worktree.zsh"
     if args.legacy:
         links[args.legacy] = args.source.parent
 
     pending = {}
     for dest, source in links.items():
+        if any(parent in links for parent in dest.parents):
+            raise ValueError(f"Overlapping link destinations: {dest}")
         resolved = source.resolve(strict=True)
         parent = dest.parent.resolve()
         if args.home.resolve() not in (parent, *parent.parents):
@@ -83,7 +74,9 @@ def main() -> int:
     parser.add_argument("home", type=Path)
     parser.add_argument("source", type=Path)
     parser.add_argument("--legacy", type=Path)
-    for option in ("gui", "desktop", "nvidia", "personal-git", "backup", "check"):
+    parser.add_argument("--links", type=json.loads, required=True)
+    parser.add_argument("--forbidden", type=json.loads, default={})
+    for option in ("backup", "check"):
         parser.add_argument("--" + option, action="store_true")
     args = parser.parse_args()
     try:

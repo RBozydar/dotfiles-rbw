@@ -30,9 +30,9 @@ This file applies to `ansible-playbooks/`.
 - Keep host-specific paths in `~/.zsh_local`.
 - Keep secrets and private/internal endpoints in `~/.zsh_secrets` or app secure
   storage.
-- Codex and Claude settings are merged into local config files. Do not replace
+- Codex settings are merged into local config files. Do not replace
   this with full-file symlinks.
-- Existing local Codex/Claude auth, caches, sessions, marketplaces, trust state,
+- Existing local Codex auth, caches, sessions, marketplaces, trust state,
   and unrelated settings should be preserved.
 
 ## Implementation Rules
@@ -65,7 +65,7 @@ Run the narrowest useful checks for the files touched:
 git diff --check
 ruby -ryaml -e 'ARGV.each { |p| YAML.load_file(p); puts p }' ansible-playbooks/vars/*.yml ansible-playbooks/tasks/*.yml
 sh -n ansible-playbooks/files/macos/defaults.sh
-python3 -m py_compile ansible-playbooks/files/codex/merge-config.py ansible-playbooks/files/claude/merge-settings.py
+python3 -m py_compile ansible-playbooks/files/codex/merge-config.py
 ```
 
 If `ansible-playbook --syntax-check` cannot run because Galaxy roles or

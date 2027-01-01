@@ -1,0 +1,31 @@
+---
+- hosts: fixture
+  gather_facts: false
+  connection: local
+  vars_files:
+    - ../vars/main.yml
+    - ../vars/packages.yml
+    - ../vars/links.yml
+  vars:
+    pve_tool:
+      stat:
+        executable: "{{ pve }}"
+    ansible_facts:
+      system: Linux
+      distribution: Debian
+      distribution_major_version: '12'
+      architecture: x86_64
+      user_id: "{{ account }}"
+      user_dir: /fixture
+  tasks:
+    - name: Validate the server profile with the real bootstrap guards
+      ansible.builtin.import_tasks: ../tasks/preflight.yml
+
+    - name: Check the minimal package, link and SSH policies
+      ansible.builtin.assert:
+        that:
+          - debian_server and is_proxmox == pve
+          - debian_server_packages | sort == ['btop', 'htop', 'jq', 'mc', 'rsync', 'tmux']
+          - home_links.keys() | sort == ['.config/btop', '.config/htop']
+          - not manage_legacy_repo_symlink and not enable_security_role
+          - security_ssh_permit_root_login == ('prohibit-password' if pve else 'no')

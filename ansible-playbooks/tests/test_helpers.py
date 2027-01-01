@@ -55,22 +55,14 @@ trust_level = "trusted"
             self.run_helper("codex/merge-config.py", target, success=False)
             self.assertEqual(target.read_text(), text)
 
-    def test_claude_preserves_local_hooks_and_permissions(self) -> None:
-        target = self.home / "settings.json"
-        source = SOURCE / "config/claude/settings.json"
-        hook = {"matcher": "Bash", "hooks": [{"type": "command", "command": "custom"}]}
-        target.write_text(json.dumps({"permissions": {"allow": ["local"]}, "hooks": {"PreToolUse": [hook]}}))
-        self.assertEqual(self.run_helper("claude/merge-settings.py", source, target), "changed")
-        data = json.loads(target.read_text())
-        self.assertIn("local", data["permissions"]["allow"])
-        self.assertIn(hook["hooks"][0], data["hooks"]["PreToolUse"][0]["hooks"])
-        self.assertEqual(self.run_helper("claude/merge-settings.py", source, target), "ok")
+    def link_args(self, **links: str) -> tuple[str | Path, ...]:
+        return ("link-home.py", self.home, SOURCE, "--links", json.dumps({".zshrc": ".zshrc", **links}))
 
     def test_preflight_backup_and_second_run(self) -> None:
         local = self.home / ".config/hypr"
         local.mkdir(parents=True)
         (local / "monitor").write_text("local")
-        args = ("link-home.py", self.home, SOURCE, "--gui", "--desktop", "--nvidia")
+        args = self.link_args(**{".config/hypr": "config/hypr", ".config/pip": "config/pip"})
         self.run_helper(*args, success=False)
         self.assertFalse((self.home / ".zshrc").exists())
         self.run_helper(*args, "--backup", "--check")
@@ -82,32 +74,28 @@ trust_level = "trusted"
         self.assertTrue((self.home / ".config/pip").is_symlink())
         self.assertEqual(self.run_helper(*args), "")
 
-    def test_work_profile_leaves_identity_local(self) -> None:
-        git = self.home / ".gitconfig"
-        git.write_text("work")
-        self.run_helper("link-home.py", self.home, SOURCE, "--gui")
-        self.assertEqual(git.read_text(), "work")
-        self.assertFalse((self.home / ".config/hypr").exists())
-        self.assertFalse((self.home / ".config/pip").exists())
-        self.assertTrue((self.home / ".config/yazi/yazi.toml").is_file())
-        self.assertTrue((self.home / ".config/ghostty/config").is_file())
+    def test_unsafe_mappings_change_nothing(self) -> None:
+        for mapping in ({"../outside": ".zshrc"}, {"local": "../other"},
+                        {".config": "config", ".config/htop": "config/htop"}):
+            self.run_helper(*self.link_args(**mapping), "--backup", success=False)
+            self.assertEqual(list(self.home.iterdir()), [])
 
     def test_legacy_checkout_is_never_replaced(self) -> None:
         checkout = self.home / "repo/dotfiles"
         checkout.mkdir(parents=True)
-        self.run_helper("link-home.py", self.home, SOURCE, "--backup", "--legacy", checkout, success=False)
+        self.run_helper(*self.link_args(), "--backup", "--legacy", checkout, success=False)
         self.assertFalse(checkout.is_symlink())
         self.assertFalse((self.home / ".zshrc").exists())
 
     def test_previous_personal_identity_blocks_work_adoption(self) -> None:
         git = self.home / ".gitconfig"
         git.symlink_to(SOURCE / ".gitconfig")
-        self.run_helper("link-home.py", self.home, SOURCE, "--backup", success=False)
+        self.run_helper(*self.link_args(), "--forbidden", '{".gitconfig": ".gitconfig"}', "--backup", success=False)
         self.assertTrue(git.is_symlink())
         self.assertFalse((self.home / ".zshrc").exists())
 
     def test_missing_source_changes_nothing(self) -> None:
-        self.run_helper("link-home.py", self.home, self.home / "missing", "--backup", success=False)
+        self.run_helper(*self.link_args(missing="missing"), "--backup", success=False)
         self.assertEqual(list(self.home.iterdir()), [])
 
 

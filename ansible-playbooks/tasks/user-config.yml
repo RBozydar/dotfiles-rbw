@@ -1,0 +1,9 @@
+---
+- name: Codex
+  ansible.builtin.import_tasks: codex.yml
+  when: configure_codex | bool
+  tags: [codex]
+
+- name: Tmux
+  ansible.builtin.import_tasks: tmux.yml
+  tags: [tmux]

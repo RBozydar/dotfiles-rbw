@@ -1,0 +1,29 @@
+---
+- name: Install only terminal utilities without upgrades or package removals
+  become: "{{ not is_proxmox }}"
+  ansible.builtin.apt:
+    name: "{{ debian_server_packages }}"
+    state: present
+    install_recommends: false
+    fail_on_autoremove: true
+  tags: [packages]
+
+- name: Apply only SSH authentication settings on Debian servers
+  when: enable_security_role | bool
+  become: "{{ not is_proxmox }}"
+  tags: [security]
+  block:
+    - name: Check existing SSH access
+      ansible.builtin.import_tasks: check-key.yml
+
+    - name: Preserve ports, allowlists and Proxmox cluster access
+      ansible.builtin.include_role:
+        name: ansible-role-security
+        tasks_from: ssh_auth
+        vars_from: Debian
+        apply:
+          become: "{{ not is_proxmox }}"
+          tags: [security]
+
+    - name: Apply validated SSH settings
+      ansible.builtin.meta: flush_handlers
