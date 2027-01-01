@@ -21,6 +21,9 @@ automatically select the [minimal server profile](RUNBOOK.md#debian-and-proxmox-
 It installs six terminal utilities and links only btop and htop. SSH changes
 require an explicit opt-in. Edit link mappings in `vars/links.yml`.
 
+[Homelab SSH hardening](RUNBOOK.md#homelab-ssh-policy) adds missing GitHub
+keys, sets port 666 and keeps key-based root login on Proxmox.
+
 A fresh Mac can start from an unpacked archive. Ansible requests Apple's
 Command Line Tools and waits for approval. Use `./bootstrap.sh --tags xcode`
 to run this step alone.

@@ -68,11 +68,12 @@ on Proxmox, or add `--ask-become-pass` on plain Debian when needed.
 
 This installs btop, htop, jq, mc, rsync and tmux and links only the two monitor
 configs. It leaves the shell, repositories, system upgrades and developer tools
-alone. GUI, GPU, upgrade and key enrollment requests are rejected. Existing
+alone. GUI, GPU, upgrades and manual `ssh_authorized_keys` are disabled. Existing
 files follow the backup rules below. Use `--tags packages` to skip links.
 
-SSH is unchanged by default. For local authentication hardening, verify a
-working key login first, keep console access and a second session, then run
+SSH is unchanged by default. Before opting in, review the [SSH policy](#homelab-ssh-policy)
+and GitHub keys, allow TCP 666 from your management network and verify key
+login. Keep console access and a second session open, then run
 
 ```sh
 ./bootstrap.sh --tags security -e enable_security_role=true --check --diff
@@ -80,8 +81,8 @@ working key login first, keep console access and a second session, then run
 ```
 
 This requires an existing SSH server and an authorized key for the account.
-It preserves the port and allowlists, disables SSH passwords and retains root
-key login on Proxmox only. Test a new connection before closing the session.
+It adds missing GitHub keys, sets port 666 and restricts SSH to the current
+account. Test a new connection before closing the session.
 For a remote rollout, see [Homelab SSH policy](#homelab-ssh-policy).
 
 ## First run and safety switches
@@ -99,16 +100,17 @@ For a remote rollout, see [Homelab SSH policy](#homelab-ssh-policy).
   link with local work settings before running. Review previously authorized
   SSH keys and existing NVIDIA pip links separately. Disabling a profile does
   not remove old keys, packages, links or system settings.
-- No SSH keys are enrolled by default. Supply a list of public keys in
-  `ssh_authorized_keys` via a local vars file if needed. Work Macs skip key
-  enrollment. Run enrollment separately and confirm a fresh key login.
+- The default bootstrap leaves authorized keys alone. On Ubuntu, Arch and
+  private Macs, use `ssh_authorized_keys` for manual enrollment. Work Macs
+  skip enrollment. Opting into Linux SSH hardening also adds missing
+  [GitHub keys](#homelab-ssh-policy).
 - On Ubuntu and Arch the opt-in full security role manages Fail2Ban, automatic
   updates, port 666 and the user allowlist. Check firewall access, keep
   console access and a second session, and verify key login first. Then run
   `ansible-playbook main.yml --tags security -e enable_security_role=true`
   locally. The key-file check cannot prove the client owns a working key.
   Confirm the new port and login before closing the original session. For
-  homelab authentication changes use the separate play below.
+  homelab SSH changes use the separate play below.
 - System upgrades require `-e upgrade_system_packages=true`. Keep Arch current
   with full upgrades. AUR builds temporarily grant the dedicated builder
   passwordless pacman access. The cleanup removes the managed rule, including
@@ -318,36 +320,36 @@ Cargo checks the requested feature set during normal installation. Use
 
 ## Homelab SSH policy
 
-Run `ssh.yml` from the controller with the dedicated inventory. It uses the
-existing OpenSSH aliases, accounts and ports. Check host fingerprints and
-confirm key login first. Keep a second session and console access available.
-The play does not install keys or run the workstation bootstrap.
+The remote play and local Debian security tasks use `ansible-role-security`'s
+`ssh` tasks with [vars/main.yml](vars/main.yml). They set port **666**, allow
+only the login account and disable password and keyboard-interactive login.
+Use root on standalone Proxmox hosts and a regular sudo user on Ubuntu.
+The remote play leaves packages and home directory links alone.
 
-Both plays use the security role’s `ssh_auth` task and read policy from
-`vars/main.yml`. The homelab play skips port, allowlist, sudoers and
-package tasks. The security role follows the fork’s `master` branch. Galaxy
-keeps its installed copy until you refresh it. Run the
-following from `ansible-playbooks/` to update just this role.
+Review [RBozydar's public keys](https://github.com/RBozydar.keys) before
+applying. Each run adds missing keys to the login account, granting **root
+access on Proxmox**. Existing keys, comments and restrictions stay in place.
+Removing a key from GitHub does not revoke it on a host.
+
+Run from `ansible-playbooks/` on the controller. Check that the SSH alias
+uses the current port, the host fingerprint is trusted and key login works.
+Allow TCP 666 from your management network and keep a session and console
+access available. Refresh the role if needed, then preview and apply one host.
 
 ```sh
 ansible-galaxy role install --force -p ./roles -r requirements.yml ansible-role-security
-ansible-playbook -i homelab.yml ssh.yml --list-hosts
-ansible-playbook -i homelab.yml ssh.yml --check --diff --limit proxmox
+ansible-playbook -i homelab.yml ssh.yml --limit Prox-M720 --check --diff
 ansible-playbook -i homelab.yml ssh.yml --limit Prox-M720
-ansible-playbook -i homelab.yml ssh.yml --limit proxmox
-ansible-playbook -i homelab.yml ssh.yml --limit ubuntu_vms --ask-become-pass
+ssh -p 666 Prox-M720
 ```
 
-Omit `--limit` to run all four hosts with one sudo password. If the Ubuntu
-passwords differ, run each alias separately. Check mode previews edits.
-On apply, Ansible backs up changed files, validates the candidate with
-`sshd -t`, reloads SSH and checks a fresh login before the next host.
-If login fails, restore the previous file from the timestamped backup using
-the open session or console, validate with `sudo sshd -t` and reload with
-`sudo systemctl reload ssh`.
+Update the alias to `Port 666` after switching ports. Repeat with
+`--limit Prox-B47`. For Ubuntu use `--limit ubuntu_vms --ask-become-pass`
+or run each alias separately if the sudo passwords differ.
 
-Ubuntu VMs deny direct root login. Proxmox keeps root public-key access for
-administration and cluster operations. Both disable password and
-keyboard-interactive SSH login. Confirm the effective settings on each host
-with `sudo sshd -T`, including any account-specific `Match` exceptions via
-`sshd -T -C`. Keep TrueNAS on its appliance-managed configuration.
+Check mode previews edits and hides key material. On apply the role validates
+the SSH configuration and backs up the file when the authentication block
+changes. Ansible reloads SSH after configuration changes and tests a new
+key login on port 666 before continuing. If that fails, use the open session
+or console to check the firewall and restore the previous settings. Validate
+with `sshd -t` and reload with `systemctl reload ssh` as root.

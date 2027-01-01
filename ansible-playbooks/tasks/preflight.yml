@@ -18,7 +18,7 @@
       - not (enable_security_role | bool) or (ansible_connection == 'local' and target_system == 'Linux')
     fail_msg: >-
       Run as the target user, or locally as root on Proxmox VE.
-      Debian 12+ uses the minimal profile without GUI, GPU, upgrades or key enrollment.
+      Debian 12+ uses the minimal profile without GUI, GPU, upgrades or explicit ssh_authorized_keys.
       Remote guests need an absolute repo_root. Use ssh.yml for remote SSH policy.
 
 - name: Require the supported CUDA repository on NVIDIA workstations
