@@ -569,7 +569,9 @@
 
 ### ADR Drafting and Consultation Pass (2026-04-17)
 
-- Ran two secondary architecture consultations.
+- Ran secondary architecture consultations via:
+    - `claude -p`
+    - `codex exec`
 - Consolidated consultation output into decision split:
     - owner-required decisions centered on launcher personalization policy, release quality blocking strictness, and final performance SLAs
     - engineering-owned defaults centered on concurrency semantics, adapter implementation policy, and observability schema
