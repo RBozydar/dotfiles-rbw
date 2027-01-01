@@ -44,7 +44,7 @@
     - name: Prepare Apple developer tools
       ansible.builtin.import_tasks: tasks/xcode-cli.yml
       when: target_system == 'Darwin'
-      tags: [xcode, init, packages, homebrew, macos, tmux]
+      tags: [xcode, init, packages, homebrew, macos, rust, tmux]
 
   tasks:
     - name: Minimal Debian and Proxmox setup

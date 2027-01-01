@@ -12,6 +12,7 @@ ansible-playbook --syntax-check -i homelab.yml ssh.yml
 ansible-playbook --syntax-check -i localhost, -c local main.yml
 ansible-playbook --list-hosts -i default, --limit default -e bootstrap_target=default main.yml | grep -q '^      default$'
 ansible-playbook --list-tasks -i localhost, --tags symlinks main.yml | grep -q 'Preflight all shared paths'
+ansible-playbook --list-tasks -i localhost, --tags rust main.yml | grep -q "Launch the Apple installer"
 
 # Static imports make syntax checks inspect the dynamic, OS-specific includes too.
 scratch=$(mktemp)
