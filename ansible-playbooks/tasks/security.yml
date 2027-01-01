@@ -1,5 +1,5 @@
 ---
-- name: Check existing SSH access
+- name: Check existing access and enroll GitHub keys
   ansible.builtin.import_tasks: check-key.yml
 
 - name: Ensure SSH server is present before hardening

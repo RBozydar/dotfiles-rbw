@@ -9,6 +9,8 @@ uv run --no-project --python '>=3.11' --with tomlkit==0.13.3 tests/test_helpers.
 
 ansible-playbook --syntax-check -i inventory.yml server.yml
 ansible-playbook --syntax-check -i homelab.yml ssh.yml
+# Catch accidentally importing only ssh_auth and skipping the role's port task.
+ansible-playbook --list-tasks -i homelab.yml ssh.yml | grep -q 'Update SSH configuration to be more secure'
 ansible-playbook --syntax-check -i localhost, -c local main.yml
 ansible-playbook --list-hosts -i default, --limit default -e bootstrap_target=default main.yml | grep -q '^      default$'
 ansible-playbook --list-tasks -i localhost, --tags symlinks main.yml | grep -q 'Preflight all shared paths'
