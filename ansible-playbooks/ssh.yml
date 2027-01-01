@@ -1,0 +1,43 @@
+---
+- name: Harden SSH on the homelab servers
+  hosts: homelab
+  serial: 1
+  any_errors_fatal: true
+  gather_facts: false
+  become: "{{ 'proxmox' not in group_names }}"
+  vars:
+    security_ssh_restart_handler_state: reloaded
+  vars_files:
+    - vars/main.yml
+
+  tasks:
+    - name: Identify the account selected by the SSH alias before sudo
+      ansible.builtin.setup:
+        gather_subset: ['!all', '!min', user]
+      become: false
+
+    - name: Require root on Proxmox and a regular account on Ubuntu
+      ansible.builtin.assert:
+        that:
+          - (username == 'root') == ('proxmox' in group_names)
+          - username in security_ssh_allowed_users
+          - username != 'root' or security_ssh_permit_root_login == 'prohibit-password'
+
+    - name: Check existing access and enroll GitHub keys
+      ansible.builtin.import_tasks: tasks/check-key.yml
+
+    - name: Apply the security role's SSH tasks
+      ansible.builtin.import_role:
+        name: ansible-role-security
+        tasks_from: ssh
+        vars_from: Debian
+
+    - name: Reload SSH before testing the configured port
+      ansible.builtin.meta: flush_handlers
+
+    - name: Verify a new key-based connection before moving to the next host
+      ansible.builtin.ping:
+      vars:
+        ansible_port: "{{ security_ssh_port }}"
+      become: false
+      when: not ansible_check_mode

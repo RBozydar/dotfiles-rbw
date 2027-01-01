@@ -6,63 +6,94 @@
 
 - name: Install rustup
   when: not rustup_installed.stat.exists
-  become: yes
+  become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
   ansible.builtin.shell:
-    cmd: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+    executable: /bin/bash
+    cmd: set -o pipefail && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain stable
+
+- name: Install cargo-update
+  become: "{{ user_task_become | bool }}"
+  become_user: "{{ username }}"
+  ansible.builtin.command:
+    cmd: "{{ user_home }}/.cargo/bin/cargo install cargo-update"
+    creates: "{{ user_home }}/.cargo/bin/cargo-install-update"
+  environment:
+    PATH: "{{ user_home }}/.cargo/bin:{{ ansible_facts['env']['PATH'] }}"
 
 - name: Check if NVIDIA runtime is available for colgrep CUDA build
-  become: yes
+  become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
   ansible.builtin.command:
     cmd: nvidia-smi -L
   register: colgrep_nvidia_smi
+  check_mode: false
   changed_when: false
   failed_when: false
-  when: ansible_system == 'Linux'
+  when:
+    - ansible_facts['system'] == 'Linux'
+    - enable_nvidia | bool
+    - has_nvidia_gpu | default(false) | bool
 
 - name: Set colgrep install arguments
   ansible.builtin.set_fact:
-    colgrep_cargo_install_args: >-
-      colgrep{% if ansible_system == 'Linux' and (colgrep_nvidia_smi is defined) and colgrep_nvidia_smi.rc == 0 %} --features cuda{% endif %}
+    colgrep_cargo_features: >-
+      {%- set has_nvidia = enable_nvidia | bool and target_system == 'Linux' and (colgrep_nvidia_smi.rc | default(1)) == 0 -%}
+      {%- if target_system == 'Darwin' -%}
+      accelerate,coreml
+      {%- elif target_system == 'Linux' and has_nvidia -%}
+      cuda
+      {%- elif target_system == 'Linux' -%}
+      openblas
+      {%- else -%}
+      {{ '' }}
+      {%- endif -%}
 
-- name: Install colgrep
-  become: yes
+- name: Install or update colgrep
+  become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
   ansible.builtin.command:
-    cmd: "{{ user_home }}/.cargo/bin/cargo install {{ colgrep_cargo_install_args }}"
+    argv: "{{ [user_home ~ '/.cargo/bin/cargo', 'install', 'colgrep'] + (['--force'] if refresh_colgrep | bool else []) + (['--features', colgrep_cargo_features | trim] if (colgrep_cargo_features | trim) else []) }}"
+  register: colgrep_install
+  changed_when: "'Ignored package' not in colgrep_install.stderr"
   environment:
-    PATH: "{{ user_home }}/.cargo/bin:{{ ansible_env.PATH }}"
+    PATH: "{{ user_home }}/.cargo/bin:{{ homebrew_path_env }}"
 
 - name: Set GPU colgrep model
-  become: yes
+  become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
   ansible.builtin.command:
     cmd: "{{ user_home }}/.cargo/bin/colgrep set-model lightonai/LateOn-Code"
   environment:
-    PATH: "{{ user_home }}/.cargo/bin:{{ ansible_env.PATH }}"
+    PATH: "{{ user_home }}/.cargo/bin:{{ ansible_facts['env']['PATH'] }}"
   when:
-    - ansible_system == 'Linux'
-    - (colgrep_nvidia_smi is defined) and colgrep_nvidia_smi.rc == 0
+    - ansible_facts['system'] == 'Linux'
+    - enable_nvidia | bool
+    - has_nvidia_gpu | default(false) | bool
+    - (colgrep_nvidia_smi.rc | default(1)) == 0
 
 - name: Set GPU colgrep precision
-  become: yes
+  become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
   ansible.builtin.command:
     cmd: "{{ user_home }}/.cargo/bin/colgrep settings --fp32"
   environment:
-    PATH: "{{ user_home }}/.cargo/bin:{{ ansible_env.PATH }}"
+    PATH: "{{ user_home }}/.cargo/bin:{{ ansible_facts['env']['PATH'] }}"
   when:
-    - ansible_system == 'Linux'
-    - (colgrep_nvidia_smi is defined) and colgrep_nvidia_smi.rc == 0
+    - ansible_facts['system'] == 'Linux'
+    - enable_nvidia | bool
+    - has_nvidia_gpu | default(false) | bool
+    - (colgrep_nvidia_smi.rc | default(1)) == 0
 
 - name: Set GPU colgrep pooling
-  become: yes
+  become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
   ansible.builtin.command:
     cmd: "{{ user_home }}/.cargo/bin/colgrep settings --pool-factor 1"
   environment:
-    PATH: "{{ user_home }}/.cargo/bin:{{ ansible_env.PATH }}"
+    PATH: "{{ user_home }}/.cargo/bin:{{ ansible_facts['env']['PATH'] }}"
   when:
-    - ansible_system == 'Linux'
-    - (colgrep_nvidia_smi is defined) and colgrep_nvidia_smi.rc == 0
+    - ansible_facts['system'] == 'Linux'
+    - enable_nvidia | bool
+    - has_nvidia_gpu | default(false) | bool
+    - (colgrep_nvidia_smi.rc | default(1)) == 0

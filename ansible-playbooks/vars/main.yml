@@ -1,10 +1,12 @@
 ---
 security_ssh_port: 666
+ssh_github_keys_url: https://github.com/RBozydar.keys
+security_ssh_pubkey_authentication: "yes"
 security_ssh_password_authentication: "no"
-security_ssh_permit_root_login: "no"
+security_ssh_challenge_response_auth: "no"
+security_ssh_permit_root_login: "{{ 'prohibit-password' if 'proxmox' in group_names or is_proxmox else 'no' }}"
 security_ssh_usedns: "no"
 security_ssh_permit_empty_password: "no"
-security_ssh_challenge_response_auth: "no"
 security_ssh_gss_api_authentication: "no"
 security_ssh_x11_forwarding: "no"
 security_ssh_allowed_users:
@@ -12,16 +14,76 @@ security_ssh_allowed_users:
 security_autoupdate_enabled: true
 security_autoupdate_reboot: "false"
 security_fail2ban_enabled: true
-ansible_ssh_user: "{{ lookup('env', 'USER') }}"
 
-username: "{{ lookup('env', 'USER') }}"
-user_home: "{{ lookup('env', 'HOME') }}"
-repo_root: "{{ lookup('env', 'DOTFILES_REPO_ROOT') | default((playbook_dir | dirname), true) }}"
+is_proxmox: "{{ pve_tool.stat.executable | default(false) | bool }}"
+debian_server: "{{ ansible_facts['distribution'] | default('') == 'Debian' or is_proxmox }}"
+username: "{{ ansible_facts['user_id'] }}"
+user_home: "{{ ansible_facts['user_dir'] }}"
+target_env: "{{ ansible_facts['env'] | default({}) }}"
+target_system: "{{ ansible_facts['system'] | default('') }}"
+target_architecture: "{{ ansible_facts['architecture'] | default('') }}"
+target_distribution_version: "{{ ansible_facts['distribution_version'] | default('0') }}"
+target_user_id: "{{ ansible_facts['user_id'] | default(username) }}"
+target_path: "{{ target_env.PATH | default('/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin') }}"
+user_task_become: "{{ target_user_id != username }}"
+repo_root: "{{ lookup('env', 'DOTFILES_REPO_ROOT') | default((playbook_dir | dirname), true) if ansible_connection == 'local' else '' }}"
 legacy_repo_root: "{{ user_home }}/repo/dotfiles"
-zshrc_home: "{{ user_home }}/.zshrc"
-zshrc_repo: "{{ repo_root }}/home/.zshrc"
 home_repo: "{{ repo_root }}/home"
-manage_legacy_repo_symlink: "{{ repo_root != legacy_repo_root }}"
+manage_legacy_repo_symlink: "{{ not debian_server and repo_root != legacy_repo_root }}"
+codex_home: "{{ target_env.CODEX_HOME | default(user_home ~ '/.codex', true) }}"
+codex_config_path: "{{ codex_home }}/config.toml"
+codex_shared_pets:
+  - dotneko
+  - tabbyneko
+dotfiles_helper_dir: "{{ user_home }}/.local/share/dotfiles-rbw/ansible"
+codex_merge_config_script_source: "{{ playbook_dir }}/files/codex/merge-config.py"
+codex_merge_config_script: "{{ dotfiles_helper_dir }}/merge-codex-config.py"
 
-enable_git_role: true
-enable_security_role: true
+homebrew_prefix_default: >-
+  {{
+    '/opt/homebrew'
+    if target_system == 'Darwin' and target_architecture in ['arm64', 'aarch64']
+    else '/usr/local'
+    if target_system == 'Darwin'
+    else '/home/linuxbrew/.linuxbrew'
+  }}
+homebrew_prefix: "{{ target_env.HOMEBREW_PREFIX | default(homebrew_prefix_default, true) }}"
+homebrew_bin: "{{ homebrew_prefix }}/bin/brew"
+homebrew_path_env: "{{ homebrew_prefix }}/bin:{{ target_path }}"
+fnm_dir: "{{ target_env.FNM_DIR | default(target_env.FNM_PATH | default(user_home ~ '/.local/share/fnm', true), true) }}"
+tools_path: "{{ user_home }}/.local/bin:{{ user_home }}/.bun/bin:{{ fnm_dir }}:{{ homebrew_path_env if target_system == 'Darwin' else target_path }}"
+
+miniforge_root: "{{ target_env.CONDA_HOME | default(user_home ~ '/miniforge3', true) }}"
+miniforge_platform: "{{ 'MacOSX' if target_system == 'Darwin' else 'Linux' }}"
+miniforge_arch: >-
+  {{
+    'x86_64'
+    if target_architecture in ['x86_64', 'amd64']
+    else 'aarch64'
+    if target_architecture == 'aarch64'
+    else 'arm64'
+    if target_architecture == 'arm64'
+    else target_architecture
+  }}
+miniforge_installer_filename: "Miniforge3-{{ miniforge_platform }}-{{ miniforge_arch }}.sh"
+miniforge_installer_url: "https://github.com/conda-forge/miniforge/releases/latest/download/{{ miniforge_installer_filename }}"
+miniforge_installer_path: "{{ dotfiles_helper_dir }}/{{ miniforge_installer_filename }}"
+
+enable_gui: false
+enable_nvidia: false
+enable_private_apps: false
+configure_macos_defaults: false
+configure_codex: true
+enable_work_apps: false
+enable_miniforge: true
+poetry_virtualenvs_create: false
+poetry_version: "2.4.1"
+enable_security_role: false
+ssh_authorized_keys: []
+enable_codex_sandbox_overrides: false
+upgrade_system_packages: false
+enable_nct6687: false
+arch_host_packages: []
+refresh_colgrep: false
+manage_personal_gitconfig: "{{ not debian_server and (target_system != 'Darwin' or enable_private_apps | bool) }}"
+backup_existing_dotfiles: false

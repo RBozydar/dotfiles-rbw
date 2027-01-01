@@ -1,0 +1,31 @@
+---
+- name: Validate platform, account and profile compatibility
+  ansible.builtin.assert:
+    that:
+      - ansible_play_hosts_all | length == 1
+      - target_system == 'Darwin' or ansible_facts['distribution'] in ['Ubuntu', 'Debian'] or ansible_facts['os_family'] == 'Archlinux'
+      - target_system == 'Darwin' or target_architecture == 'x86_64'
+      - target_system == 'Darwin' or not (enable_work_apps | bool or enable_private_apps | bool)
+      - not (enable_work_apps | bool and enable_private_apps | bool)
+      - username == target_user_id
+      - (target_user_id == 'root') == is_proxmox
+      - not is_proxmox or (ansible_connection == 'local' and ansible_facts['distribution'] == 'Debian')
+      - not debian_server or (ansible_facts['distribution_major_version'] | int >= 12)
+      - not debian_server or not (enable_gui | bool or enable_nvidia | bool or upgrade_system_packages | bool)
+      - not debian_server or ssh_authorized_keys | length == 0
+      - user_home == ansible_facts['user_dir'] and user_home is abs
+      - repo_root is abs
+      - not (enable_security_role | bool) or (ansible_connection == 'local' and target_system == 'Linux')
+    fail_msg: >-
+      Run as the target user, or locally as root on Proxmox VE.
+      Debian 12+ uses the minimal profile without GUI, GPU, upgrades or explicit ssh_authorized_keys.
+      Remote guests need an absolute repo_root. Use ssh.yml for remote SSH policy.
+
+- name: Require the supported CUDA repository on NVIDIA workstations
+  ansible.builtin.assert:
+    that: ansible_facts['distribution_release'] == 'noble'
+    fail_msg: The configured CUDA repository supports Ubuntu 24.04 x86_64 only.
+  when:
+    - ansible_facts['distribution'] == 'Ubuntu'
+    - enable_nvidia | bool
+    - has_nvidia_gpu | default(false) | bool

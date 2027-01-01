@@ -7,14 +7,24 @@
       - cudnn
     state: present
 
-- name: Configure NVIDIA container toolkit runtime for Docker
+- name: Read current Docker configuration
   become: yes
-  ansible.builtin.command:
-    cmd: nvidia-ctk runtime configure --runtime=docker
-  changed_when: true
+  ansible.builtin.stat:
+    path: /etc/docker/daemon.json
+  register: docker_config
 
-- name: Restart Docker after NVIDIA runtime config
+- name: Load existing runtime registration
   become: yes
-  ansible.builtin.systemd:
-    name: docker
-    state: restarted
+  ansible.builtin.slurp:
+    src: /etc/docker/daemon.json
+  register: docker_settings
+  when: docker_config.stat.exists
+  no_log: true
+
+- name: Register the NVIDIA runtime only when missing
+  become: yes
+  ansible.builtin.command: nvidia-ctk runtime configure --runtime=docker
+  when: >-
+    not docker_config.stat.exists or
+    'nvidia' not in (docker_settings.content | b64decode | from_json).get('runtimes', {})
+  notify: Restart Docker

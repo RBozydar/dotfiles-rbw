@@ -1,0 +1,40 @@
+---
+- hosts: fixture
+  gather_facts: false
+  vars_files:
+    - ../vars/main.yml
+    - ../vars/packages.yml
+    - ../vars/links.yml
+  tasks:
+    - name: Check defaults and host-specific opt-ins
+      ansible.builtin.assert:
+        that:
+          - not enable_security_role
+          - not enable_codex_sandbox_overrides
+          - not upgrade_system_packages
+          - ssh_authorized_keys == []
+          - "'linux-cachyos-headers' not in arch_packages"
+          - "'nct6687d-dkms-git' not in aur_packages"
+          - (arch_nvidia_packages | intersect(arch_packages) | length > 0) == (enable_nvidia and has_nvidia_gpu)
+          - ("visual-studio-code-bin" in aur_packages) == enable_gui
+          - ("gcloud-cli" in macos_brew_casks) == enable_work_apps
+          - ("spotify" in macos_brew_casks) == enable_private_apps
+          - not enable_work_apps or (not enable_miniforge and not manage_personal_gitconfig)
+          - not enable_work_apps or macos_private_brew_casks | intersect(macos_brew_casks) | length == 0
+          - not enable_private_apps or macos_work_brew_packages | intersect(macos_brew_packages) | length == 0
+          - not enable_private_apps or enable_miniforge
+          - tools_path | length > 0
+          - (".gitconfig" in home_links) == (target_system == 'Linux' or enable_private_apps)
+          - (".config/hypr" in home_links) == (enable_gui and target_system == 'Linux')
+          - (".config/pip" in home_links) == (enable_nvidia and has_nvidia_gpu)
+          - (".config/ghostty/config" in home_links) == enable_gui
+          - (".gitconfig" in forbidden_links) == enable_work_apps
+          - "'--backup' not in link_arguments"
+
+    - name: Check all selected sources using the real Ansible arguments
+      connection: local
+      ansible.builtin.script:
+        executable: python3
+        cmd: "../files/link-home.py {{ link_arguments }} --check"
+      check_mode: false
+      changed_when: false

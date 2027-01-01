@@ -1,59 +1,50 @@
 ---
 - name: Check if Homebrew is installed
   ansible.builtin.stat:
-    path: /home/linuxbrew/.linuxbrew/bin/brew
+    path: "{{ homebrew_bin }}"
   register: brew_installed
 
 - name: Install Homebrew
   when: not brew_installed.stat.exists
-  become: yes
+  become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
   ansible.builtin.shell:
-    cmd: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    cmd: |
+      set -o pipefail
+      curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh | /bin/bash
+    executable: /bin/bash
   environment:
     NONINTERACTIVE: "1"
 
-- name: Add Homebrew taps
-  become: yes
-  become_user: "{{ username }}"
-  community.general.homebrew_tap:
-    name: "{{ item }}"
-    state: present
-  environment:
-    PATH: "/home/linuxbrew/.linuxbrew/bin:{{ ansible_env.PATH }}"
-  loop:
-    - jesseduffield/lazydocker
+- name: Manage packages when Homebrew is available
+  when: brew_installed.stat.exists or not ansible_check_mode
+  block:
+    - name: Tap Homebrew repositories
+      become: "{{ user_task_become | bool }}"
+      become_user: "{{ username }}"
+      community.general.homebrew_tap:
+        name: "{{ brew_taps }}"
+        state: present
+      when: brew_taps | default([]) | length > 0
+      environment:
+        PATH: "{{ homebrew_path_env }}"
 
-- name: Install Homebrew formulae
-  become: yes
-  become_user: "{{ username }}"
-  community.general.homebrew:
-    name: "{{ brew_packages }}"
-    state: present
-  environment:
-    PATH: "/home/linuxbrew/.linuxbrew/bin:{{ ansible_env.PATH }}"
+    - name: Install Homebrew formulae
+      become: "{{ user_task_become | bool }}"
+      become_user: "{{ username }}"
+      community.general.homebrew:
+        name: "{{ brew_packages }}"
+        state: present
+      environment:
+        PATH: "{{ homebrew_path_env }}"
 
-- name: Install Homebrew casks
-  become: yes
-  become_user: "{{ username }}"
-  community.general.homebrew_cask:
-    name: "{{ brew_casks }}"
-    state: present
-  environment:
-    PATH: "/home/linuxbrew/.linuxbrew/bin:{{ ansible_env.PATH }}"
-
-- name: Register yazi piper plugin
-  become: yes
-  become_user: "{{ username }}"
-  ansible.builtin.command:
-    cmd: /home/linuxbrew/.linuxbrew/bin/ya pkg add yazi-rs/plugins:piper
-  register: yazi_plugin_result
-  changed_when: "'already exists' not in yazi_plugin_result.stderr"
-  failed_when: "yazi_plugin_result.rc != 0 and 'already exists' not in yazi_plugin_result.stderr"
-
-- name: Install yazi plugins
-  become: yes
-  become_user: "{{ username }}"
-  ansible.builtin.command:
-    cmd: /home/linuxbrew/.linuxbrew/bin/ya pkg install
-  changed_when: true
+    - name: Install Homebrew casks
+      become: "{{ user_task_become | bool }}"
+      become_user: "{{ username }}"
+      community.general.homebrew_cask:
+        name: "{{ brew_casks }}"
+        state: present
+        accept_external_apps: true
+      when: target_system == 'Darwin' and enable_gui | bool
+      environment:
+        PATH: "{{ homebrew_path_env }}"

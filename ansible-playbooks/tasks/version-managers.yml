@@ -1,70 +1,140 @@
 ---
-# fnm (Fast Node Manager)
-- name: Check if fnm is installed
+- name: Ensure fnm, uv and bun are on the target PATH
+  become: "{{ user_task_become | bool }}"
+  become_user: "{{ username }}"
+  ansible.builtin.shell: |
+    set -eo pipefail
+    if command -v {{ item.name }} >/dev/null; then
+      exit 0
+    fi
+    curl -fsSL {{ item.url | quote }} | bash {{ item.args | default('') }}
+    command -v {{ item.name }} >/dev/null
+    echo installed
+  args:
+    executable: /bin/bash
+  loop:
+    - {name: fnm, url: 'https://fnm.vercel.app/install', args: '-s -- --skip-shell'}
+    - {name: uv, url: 'https://astral.sh/uv/install.sh'}
+    - {name: bun, url: 'https://bun.sh/install'}
+  register: tool_install
+  changed_when: "'installed' in tool_install.stdout_lines"
+  environment:
+    PATH: "{{ tools_path }}"
+    FNM_DIR: "{{ fnm_dir }}"
+    FNM_PATH: "{{ fnm_dir }}"
+    UV_NO_MODIFY_PATH: "1"
+    BUN_INSTALL: "{{ user_home }}/.bun"
+
+- name: Inspect the user's existing default Node installation
   ansible.builtin.stat:
-    path: "{{ user_home }}/.local/share/fnm/fnm"
-  register: fnm_installed
+    path: "{{ fnm_dir }}/aliases/default/bin/npm"
+    follow: true
+  register: default_npm
 
-- name: Install fnm
-  when: not fnm_installed.stat.exists
-  become: yes
+- name: Bootstrap an LTS default only if there is no existing default
+  when: not default_npm.stat.exists and not ansible_check_mode
+  become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
-  ansible.builtin.shell:
-    cmd: curl -fsSL https://fnm.vercel.app/install | bash -s -- --skip-shell
+  environment:
+    FNM_DIR: "{{ fnm_dir }}"
+    PATH: "{{ tools_path }}"
+  block:
+    - name: Read Node releases
+      ansible.builtin.uri:
+        url: https://nodejs.org/dist/index.json
+        return_content: true
+      register: node_releases
 
-- name: Install default Node version via fnm
-  become: yes
-  become_user: "{{ username }}"
-  ansible.builtin.command:
-    cmd: "{{ user_home }}/.local/share/fnm/fnm install --lts"
-
-- name: Get latest installed fnm Node version
-  ansible.builtin.shell:
-    cmd: "find {{ user_home }}/.local/share/fnm/node-versions -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n1"
-  register: fnm_default_version
-  changed_when: false
-
-- name: Set default Node version via fnm
-  when: fnm_default_version.stdout != ""
-  become: yes
-  become_user: "{{ username }}"
-  ansible.builtin.command:
-    cmd: "{{ user_home }}/.local/share/fnm/fnm default {{ fnm_default_version.stdout }}"
+    - name: Install and select the latest LTS
+      ansible.builtin.command:
+        argv: [fnm, "{{ item }}", "{{ (node_releases.json | selectattr('lts') | first).version }}"]
+      loop: [install, default]
 
 - name: Install npm global packages
-  become: yes
+  become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
   community.general.npm:
     name: "{{ item }}"
-    executable: "{{ user_home }}/.local/share/fnm/aliases/default/bin/npm"
+    executable: "{{ fnm_dir }}/aliases/default/bin/npm"
     global: true
     state: present
   environment:
-    PATH: "{{ user_home }}/.local/share/fnm/aliases/default/bin:{{ ansible_env.PATH }}"
+    FNM_DIR: "{{ fnm_dir }}"
+    FNM_PATH: "{{ fnm_dir }}"
+    PATH: "{{ fnm_dir }}/aliases/default/bin:{{ tools_path }}"
   loop: "{{ npm_global_packages }}"
+  when: default_npm.stat.exists or not ansible_check_mode
 
-# uv (Python package manager)
-- name: Check if uv is installed
-  ansible.builtin.stat:
-    path: "{{ user_home }}/.local/bin/uv"
-  register: uv_installed
-
-- name: Install uv
-  when: not uv_installed.stat.exists
-  become: yes
+- name: Install uv tools
+  become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
-  ansible.builtin.shell:
-    cmd: curl -LsSf https://astral.sh/uv/install.sh | sh
+  ansible.builtin.command:
+    argv:
+      - uv
+      - tool
+      - install
+      - "{{ item.package }}"
+    creates: "{{ user_home }}/.local/bin/{{ item.executable }}"
+  environment:
+    PATH: "{{ tools_path }}"
+  loop: "{{ uv_tools }}"
+  when: enable_work_apps | bool
 
-# bun
-- name: Check if bun is installed
-  ansible.builtin.stat:
-    path: "{{ user_home }}/.bun/bin/bun"
-  register: bun_installed
+- name: Check Poetry version
+  ansible.builtin.command:
+    argv:
+      - "{{ user_home }}/.local/bin/poetry"
+      - --version
+  register: poetry_version_check
+  changed_when: false
+  failed_when: false
+  environment:
+    PATH: "{{ tools_path }}"
+  when: enable_work_apps | bool
 
-- name: Install bun
-  when: not bun_installed.stat.exists
-  become: yes
+- name: Install work Poetry version
+  become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
-  ansible.builtin.shell:
-    cmd: curl -fsSL https://bun.sh/install | bash
+  ansible.builtin.command:
+    argv:
+      - uv
+      - tool
+      - install
+      - --force
+      - "poetry=={{ poetry_version }}"
+  environment:
+    PATH: "{{ tools_path }}"
+  when:
+    - enable_work_apps | bool
+    - not ansible_check_mode
+    - poetry_version_check.rc != 0 or ("version " ~ poetry_version) not in poetry_version_check.stdout
+
+- name: Check Poetry virtualenv creation config
+  ansible.builtin.command:
+    argv:
+      - "{{ user_home }}/.local/bin/poetry"
+      - config
+      - virtualenvs.create
+  register: poetry_virtualenvs_create_check
+  changed_when: false
+  failed_when: false
+  environment:
+    PATH: "{{ tools_path }}"
+  when: enable_work_apps | bool
+
+- name: Configure Poetry to use active Python environments
+  become: "{{ user_task_become | bool }}"
+  become_user: "{{ username }}"
+  ansible.builtin.command:
+    argv:
+      - "{{ user_home }}/.local/bin/poetry"
+      - config
+      - virtualenvs.create
+      - "{{ poetry_virtualenvs_create | string | lower }}"
+  environment:
+    PATH: "{{ tools_path }}"
+  when:
+    - enable_work_apps | bool
+    - not ansible_check_mode
+    - poetry_virtualenvs_create_check.rc == 0
+    - poetry_virtualenvs_create_check.stdout | trim != (poetry_virtualenvs_create | string | lower)

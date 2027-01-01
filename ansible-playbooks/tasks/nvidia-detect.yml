@@ -1,19 +1,20 @@
 ---
-- name: Default NVIDIA GPU fact to false
-  ansible.builtin.set_fact:
-    has_nvidia_gpu: false
-
-- name: Detect NVIDIA PCI devices
-  ansible.builtin.find:
-    paths: /sys/bus/pci/devices
-    patterns: vendor
-    file_type: file
-    recurse: true
-    contains: '^0x10de$'
-    use_regex: true
-  register: nvidia_pci_vendor_files
+- name: Detect NVIDIA display and compute GPU PCI functions
+  ansible.builtin.shell: |
+    for device in /sys/bus/pci/devices/*; do
+      [ -r "$device/vendor" ] && [ -r "$device/class" ] || continue
+      [ "$(cat "$device/vendor")" = 0x10de ] || continue
+      case "$(cat "$device/class")" in
+        0x03*) exit 0 ;;
+      esac
+    done
+    exit 1
+  register: nvidia_display
+  check_mode: false
   changed_when: false
+  failed_when: nvidia_display.rc not in [0, 1]
+  when: enable_nvidia | bool
 
 - name: Set NVIDIA GPU fact
   ansible.builtin.set_fact:
-    has_nvidia_gpu: "{{ nvidia_pci_vendor_files.matched | int > 0 }}"
+    has_nvidia_gpu: "{{ enable_nvidia | bool and nvidia_display.rc == 0 }}"

@@ -1,0 +1,39 @@
+---
+# A freshly emptied APT lists directory can still have a recent timestamp.
+- name: Check for downloaded Debian package indexes
+  ansible.builtin.find:
+    paths: /var/lib/apt/lists
+    patterns: "*_Packages*"
+  register: debian_apt_indexes
+  tags: [packages]
+
+- name: Install only terminal utilities without upgrades or package removals
+  become: "{{ not is_proxmox }}"
+  ansible.builtin.apt:
+    name: "{{ debian_server_packages }}"
+    update_cache: true
+    cache_valid_time: "{{ 3600 if debian_apt_indexes.matched else 0 }}"
+    state: present
+    install_recommends: false
+    fail_on_autoremove: true
+  tags: [packages]
+
+- name: Apply the security role's SSH tasks on Debian servers
+  when: enable_security_role | bool
+  become: "{{ not is_proxmox }}"
+  tags: [security]
+  block:
+    - name: Check existing access and enroll GitHub keys
+      ansible.builtin.import_tasks: check-key.yml
+
+    - name: Configure SSH access and port
+      ansible.builtin.include_role:
+        name: ansible-role-security
+        tasks_from: ssh
+        vars_from: Debian
+        apply:
+          become: "{{ not is_proxmox }}"
+          tags: [security]
+
+    - name: Apply validated SSH settings
+      ansible.builtin.meta: flush_handlers

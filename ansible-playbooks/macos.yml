@@ -1,0 +1,18 @@
+---
+  - name: Homebrew
+    ansible.builtin.import_tasks: tasks/homebrew.yml
+    vars:
+      brew_taps: "{{ macos_brew_taps }}"
+      brew_packages: "{{ macos_brew_packages }}"
+      brew_casks: "{{ macos_brew_casks }}"
+    tags:
+      - packages
+      - homebrew
+      - macos
+
+  - name: macOS defaults
+    ansible.builtin.import_tasks: tasks/macos-defaults.yml
+    when: configure_macos_defaults | bool
+    tags:
+      - macos
+      - macos-defaults
