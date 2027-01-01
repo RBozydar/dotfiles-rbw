@@ -1,0 +1,52 @@
+---
+# Keys are relative to the user's home, values to the checkout's home/ tree.
+monitor_links:
+  .config/btop: config/btop
+  .config/htop: config/htop
+
+terminal_links:
+  .zshrc: .zshrc
+  .zsh_aliases: .zsh_aliases
+  .zsh_exports: .zsh_exports
+  .zsh_plugins.txt: .zsh_plugins.txt
+  .zsh_utils_git-worktree: utils/git-worktree.zsh
+  .gitignore_global: .gitignore_global
+  .nanorc: .nanorc
+  .tmux.conf: .tmux.conf
+  .tmux/custom_modules: .tmux/custom_modules
+  .config/gh/config.yml: config/gh/config.yml
+  .config/mc/ini: config/mc/ini
+  .config/mc/panels.ini: config/mc/panels.ini
+  .config/glow: config/glow
+  .config/yazi/yazi.toml: config/yazi/yazi.toml
+  .config/yazi/package.toml: config/yazi/package.toml
+  .config/yazi/plugins: config/yazi/plugins
+
+personal_links:
+  .gitconfig: .gitconfig
+gui_links:
+  .config/ghostty/config: config/ghostty/config
+linux_desktop_links:
+  .config/quickshell: config/quickshell
+  .config/hypr: config/hypr
+  .config/gtk-3.0/settings.ini: config/gtk-3.0/settings.ini
+nvidia_links:
+  .config/pip: config/pip
+
+link_personal: "{{ manage_personal_gitconfig | bool and not enable_work_apps | bool }}"
+home_links: >-
+  {{ monitor_links if debian_server else
+     monitor_links | combine(
+       terminal_links,
+       personal_links if link_personal else {},
+       gui_links if enable_gui | bool else {},
+       linux_desktop_links if enable_gui | bool and target_system == 'Linux' else {},
+       nvidia_links if enable_nvidia | bool and has_nvidia_gpu | default(false) | bool else {}
+     ) }}
+forbidden_links: "{{ personal_links if not debian_server and not link_personal else {} }}"
+link_arguments: >-
+  {{ user_home | quote }} {{ home_repo | quote }}
+  --links {{ home_links | to_json | quote }}
+  --forbidden {{ forbidden_links | to_json | quote }}
+  {{ '--legacy ' ~ (legacy_repo_root | quote) if manage_legacy_repo_symlink | bool else '' }}
+  {{ '--backup' if backup_existing_dotfiles | bool else '' }}

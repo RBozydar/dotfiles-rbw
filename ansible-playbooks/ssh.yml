@@ -1,0 +1,36 @@
+---
+- name: Require SSH keys on the homelab servers
+  hosts: homelab
+  serial: 1
+  any_errors_fatal: true
+  gather_facts: false
+  become: "{{ login_uid.stdout != '0' }}"
+  vars:
+    security_ssh_restart_handler_state: reloaded
+  vars_files:
+    - vars/main.yml
+
+  tasks:
+    - name: Confirm the SSH account will still be allowed after reload
+      ansible.builtin.command: id -u
+      become: no
+      register: login_uid
+      check_mode: false
+      changed_when: false
+      failed_when: >-
+        login_uid.rc != 0 or
+        (login_uid.stdout == '0' and security_ssh_permit_root_login == 'no')
+
+    - name: Apply only the security role SSH authentication policy
+      ansible.builtin.import_role:
+        name: ansible-role-security
+        tasks_from: ssh_auth
+        vars_from: Debian
+
+    - name: Apply the policy before verifying the next login
+      ansible.builtin.meta: flush_handlers
+
+    - name: Verify a new key-based connection before moving to the next host
+      ansible.builtin.ping:
+      become: no
+      when: not ansible_check_mode

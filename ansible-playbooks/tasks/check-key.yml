@@ -1,0 +1,9 @@
+---
+- name: Require at least one valid authorized key before disabling password access
+  ansible.builtin.command:
+    argv: [ssh-keygen, -l, -f, "{{ user_home }}/.ssh/authorized_keys"]
+  become: "{{ user_task_become | bool }}"
+  become_user: "{{ username }}"
+  changed_when: false
+  check_mode: false
+  no_log: true

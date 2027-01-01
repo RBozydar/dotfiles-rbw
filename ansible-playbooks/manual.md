@@ -41,15 +41,6 @@ timedatectl set-local-rtc 1 --adjust-system-clock
 ```
 
 ### Codex sandbox / bubblewrap
-Managed in `ansible-playbooks/tasks/codex-sandbox.yml`.
-
-Manual equivalent:
-```
-sudo apt update
-sudo apt install apparmor apparmor-profiles
-sudo cp "$DOTFILES_REPO_ROOT/misc/etc/sysctl.d/99-codex-sandbox.conf" /etc/sysctl.d/99-codex-sandbox.conf
-sudo sysctl -p /etc/sysctl.d/99-codex-sandbox.conf
-sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
-sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
-sudo systemctl reload apparmor
-```
+See [the runbook](RUNBOOK.md#first-run-and-safety-switches) for the opt-in
+Ubuntu namespace policy and migration instructions. This setting affects the
+entire host.

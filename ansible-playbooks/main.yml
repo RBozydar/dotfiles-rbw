@@ -1,111 +1,79 @@
-- hosts: localhost
+- hosts: "{{ bootstrap_target | default('localhost') }}"
   gather_facts: true
+  vars:
+    security_ssh_restart_handler_state: "{{ 'reloaded' if debian_server else 'restarted' }}"
   vars_files:
     - vars/main.yml
     - vars/packages.yml
+    - vars/links.yml
 
-  roles:
-    - role: geerlingguy.docker
-      when: ansible_facts['os_family'] == 'Debian'
-      become: yes
-      docker_users:
-        - "{{ username }}"
-    - role: geerlingguy.git
-      when:
-        - enable_git_role | bool
-        - ansible_facts['os_family'] == 'Debian'
-    - role: ansible-role-security
-      when:
-        - enable_security_role | bool
-        - ansible_facts['system'] == 'Linux'
-      become: yes
+  pre_tasks:
+    - name: Identify Proxmox VE by its management tool on the target
+      ansible.builtin.stat:
+        path: /usr/bin/pveversion
+        get_checksum: false
+        get_mime: false
+      register: pve_tool
+      when: ansible_facts['system'] == 'Linux'
+      tags: [always]
+
+    - name: Detect NVIDIA GPU
+      ansible.builtin.import_tasks: tasks/nvidia-detect.yml
+      when: ansible_facts['system'] == 'Linux' and not debian_server
+      tags: [always]
+
+    - name: Validate the bootstrap target before any system changes
+      ansible.builtin.import_tasks: tasks/preflight.yml
+      tags: [always]
+
+    - name: Stop before installation if shared paths conflict
+      ansible.builtin.script:
+        executable: "{{ ansible_facts['python']['executable'] | quote }}"
+        cmd: "files/link-home.py {{ link_arguments }} --check"
+      check_mode: false
+      changed_when: false
+      register: link_plan
+      tags: [symlinks]
+
+    - name: Show pending links in check mode
+      ansible.builtin.debug:
+        var: link_plan.stdout_lines
+      when: ansible_check_mode
+      tags: [symlinks]
+
+    - name: Prepare Apple developer tools
+      ansible.builtin.import_tasks: tasks/xcode-cli.yml
+      when: target_system == 'Darwin'
+      tags: [xcode, init, packages, homebrew, macos, rust, tmux]
 
   tasks:
-  # Base setup (packages, SSH, repo folder, antidote, zsh_secrets)
-  - name: Init
-    ansible.builtin.include_tasks: initial.yml
+    - name: Minimal Debian and Proxmox setup
+      ansible.builtin.include_tasks: tasks/debian-server.yml
+      when: debian_server
+      tags: [always]
 
-  - name: Detect NVIDIA GPU
-    ansible.builtin.include_tasks:
-      file: tasks/nvidia-detect.yml
-      apply:
-        tags:
-          - always
-    when: ansible_facts['system'] == 'Linux'
-    tags:
-      - always
+    - name: Ubuntu, Arch family and macOS setup
+      ansible.builtin.include_tasks: tasks/user-setup.yml
+      when: not debian_server
+      tags: [always]
 
-  # Distro-specific packages and repos
-  - name: Ubuntu
-    ansible.builtin.include_tasks: ubuntu.yml
-    when: ansible_facts['os_family'] == 'Debian'
-    tags:
-      - always
-  - name: Arch Linux
-    ansible.builtin.include_tasks: arch.yml
-    when: ansible_facts['os_family'] == 'Archlinux'
-    tags:
-      - always
-  - name: macOS
-    ansible.builtin.include_tasks: macos.yml
-    when: ansible_facts['system'] == 'Darwin'
-    tags:
-      - always
-  - name: ONNX Runtime
-    ansible.builtin.include_tasks:
-      file: tasks/onnx-runtime.yml
-      apply:
-        tags:
-          - nvidia
-          - onnxruntime
-    when:
-      - ansible_facts['system'] == 'Linux'
-      - enable_nvidia | bool
-      - has_nvidia_gpu | default(false) | bool
-    tags:
-      - nvidia
-      - onnxruntime
+    - name: Link the selected profile
+      ansible.builtin.import_tasks: tasks/symlinks.yml
+      when: not ansible_check_mode
+      tags: [symlinks]
 
-  # Common tools (distro-agnostic, curl-based installers)
-  - name: Go
-    ansible.builtin.include_tasks: tasks/golang.yml
-    when: ansible_facts['system'] != 'Darwin'
-    tags:
-      - golang
-  - name: Rust
-    ansible.builtin.include_tasks: tasks/rustup.yml
-    tags:
-      - rust
-  - name: Version managers (fnm, uv, bun)
-    ansible.builtin.include_tasks: tasks/version-managers.yml
-    tags:
-      - version-managers
-  - name: Miniforge3
-    ansible.builtin.include_tasks: tasks/miniforge.yml
-    tags:
-      - miniforge
-
-  # Common config (after all packages installed)
-  - name: Symlinks
-    ansible.builtin.include_tasks: tasks/symlinks.yml
-    tags:
-      - symlinks
-  - name: Codex
-    ansible.builtin.include_tasks: tasks/codex.yml
-    when: configure_codex | bool
-    tags:
-      - codex
-  - name: Claude
-    ansible.builtin.include_tasks: tasks/claude.yml
-    when: configure_claude | bool
-    tags:
-      - claude
-  - name: Tmux
-    ansible.builtin.include_tasks: tasks/tmux.yml
-    tags:
-      - tmux
+    - name: Configure user tools after linking their configuration
+      ansible.builtin.include_tasks: tasks/user-config.yml
+      when: not debian_server
+      tags: [always]
 
   handlers:
+    - name: Restart Docker
+      become: yes
+      ansible.builtin.systemd:
+        name: docker
+        state: restarted
+
     - name: Restart NetworkManager
       become: yes
       ansible.builtin.systemd:

@@ -1,17 +1,7 @@
 ---
-- name: Ensure ~/.tmux directory exists
-  ansible.builtin.file:
-    path: "{{ user_home }}/.tmux"
-    state: directory
-
-- name: Symlink tmux custom modules
-  ansible.builtin.file:
-    src: "{{ home_repo }}/.tmux/custom_modules"
-    dest: "{{ user_home }}/.tmux/custom_modules"
-    state: link
-    force: yes
-
 - name: Ensure tmux plugins directory exists
+  become: "{{ user_task_become | bool }}"
+  become_user: "{{ username }}"
   ansible.builtin.file:
     path: "{{ user_home }}/.tmux/plugins"
     state: directory
@@ -28,7 +18,9 @@
 - name: Install tmux plugins via TPM
   become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
-  ansible.builtin.shell:
-    cmd: "{{ user_home }}/.tmux/plugins/tpm/bin/install_plugins"
+  ansible.builtin.command:
+    argv: ["{{ user_home }}/.tmux/plugins/tpm/bin/install_plugins"]
+  register: tpm_install
+  changed_when: "'Installing ' in tpm_install.stdout"
   environment:
     TMUX_PLUGIN_MANAGER_PATH: "{{ user_home }}/.tmux/plugins"

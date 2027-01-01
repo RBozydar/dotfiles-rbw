@@ -24,8 +24,9 @@
         | sort -n \
         | tail -n1
   register: cuda_toolkit_major_version
+  check_mode: false
   changed_when: false
-  failed_when: cuda_toolkit_major_version.stdout | trim == ""
+  failed_when: not ansible_check_mode and cuda_toolkit_major_version.stdout | trim == ""
 
 - name: Install cuDNN prerequisites
   become: yes
@@ -35,6 +36,7 @@
     state: present
 
 - name: Install cuDNN
+  when: cuda_toolkit_major_version.stdout | trim | length > 0
   become: yes
   ansible.builtin.apt:
     name: "cudnn9-cuda-{{ cuda_toolkit_major_version.stdout | trim }}"

@@ -1,100 +1,54 @@
 ---
-# fnm (Fast Node Manager)
-- name: Locate fnm
-  ansible.builtin.shell:
-    cmd: command -v fnm || true
-  register: fnm_lookup
-  changed_when: false
-  environment:
-    PATH: "{{ fnm_path_env }}"
-
-- name: Install fnm
-  when: fnm_lookup.stdout | trim == ""
+- name: Ensure fnm, uv and bun are on the target PATH
   become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
-  ansible.builtin.shell:
-    cmd: curl -fsSL https://fnm.vercel.app/install | bash -s -- --skip-shell
+  ansible.builtin.shell: |
+    set -eo pipefail
+    if command -v {{ item.name }} >/dev/null; then
+      exit 0
+    fi
+    curl -fsSL {{ item.url | quote }} | bash {{ item.args | default('') }}
+    command -v {{ item.name }} >/dev/null
+    echo installed
+  args:
+    executable: /bin/bash
+  loop:
+    - {name: fnm, url: 'https://fnm.vercel.app/install', args: '-s -- --skip-shell'}
+    - {name: uv, url: 'https://astral.sh/uv/install.sh'}
+    - {name: bun, url: 'https://bun.sh/install'}
+  register: tool_install
+  changed_when: "'installed' in tool_install.stdout_lines"
   environment:
+    PATH: "{{ tools_path }}"
     FNM_DIR: "{{ fnm_dir }}"
     FNM_PATH: "{{ fnm_dir }}"
-    PATH: "{{ fnm_path_env }}"
+    UV_NO_MODIFY_PATH: "1"
+    BUN_INSTALL: "{{ user_home }}/.bun"
 
-- name: Locate fnm after install
-  ansible.builtin.shell:
-    cmd: command -v fnm || true
-  register: fnm_lookup_after_install
-  changed_when: false
-  environment:
-    PATH: "{{ fnm_path_env }}"
+- name: Inspect the user's existing default Node installation
+  ansible.builtin.stat:
+    path: "{{ fnm_dir }}/aliases/default/bin/npm"
+    follow: true
+  register: default_npm
 
-- name: Set fnm binary path
-  ansible.builtin.set_fact:
-    fnm_bin: "{{ fnm_lookup_after_install.stdout | trim }}"
-
-- name: Verify fnm is available
-  ansible.builtin.assert:
-    that:
-      - fnm_bin != ""
-    fail_msg: "fnm was not found on PATH after install. Checked PATH={{ fnm_path_env }}"
-
-- name: Install default Node version via fnm
+- name: Bootstrap an LTS default only if there is no existing default
+  when: not default_npm.stat.exists and not ansible_check_mode
   become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
-  ansible.builtin.command:
-    argv:
-      - "{{ fnm_bin }}"
-      - install
-      - --lts
   environment:
     FNM_DIR: "{{ fnm_dir }}"
-    FNM_PATH: "{{ fnm_dir }}"
-    PATH: "{{ fnm_path_env }}"
+    PATH: "{{ tools_path }}"
+  block:
+    - name: Read Node releases
+      ansible.builtin.uri:
+        url: https://nodejs.org/dist/index.json
+        return_content: true
+      register: node_releases
 
-- name: Get latest installed fnm Node version
-  become: "{{ user_task_become | bool }}"
-  become_user: "{{ username }}"
-  ansible.builtin.shell:
-    cmd: |
-      node_versions_dir="{{ fnm_dir }}/node-versions"
-      mkdir -p "$node_versions_dir"
-      python3 - "$node_versions_dir" <<'PY'
-      import re
-      import sys
-      from pathlib import Path
-
-      root = Path(sys.argv[1])
-
-      def version_key(path):
-          parts = []
-          for part in path.name.lstrip("v").split("."):
-              match = re.match(r"\d+", part)
-              parts.append(int(match.group(0)) if match else -1)
-          return tuple(parts)
-
-      versions = [path for path in root.iterdir() if path.is_dir()]
-      if versions:
-          print(max(versions, key=version_key).name)
-      PY
-  register: fnm_default_version
-  changed_when: false
-  environment:
-    FNM_DIR: "{{ fnm_dir }}"
-    FNM_PATH: "{{ fnm_dir }}"
-    PATH: "{{ fnm_path_env }}"
-
-- name: Set default Node version via fnm
-  when: fnm_default_version.stdout != ""
-  become: "{{ user_task_become | bool }}"
-  become_user: "{{ username }}"
-  ansible.builtin.command:
-    argv:
-      - "{{ fnm_bin }}"
-      - default
-      - "{{ fnm_default_version.stdout }}"
-  environment:
-    FNM_DIR: "{{ fnm_dir }}"
-    FNM_PATH: "{{ fnm_dir }}"
-    PATH: "{{ fnm_path_env }}"
+    - name: Install and select the latest LTS
+      ansible.builtin.command:
+        argv: [fnm, "{{ item }}", "{{ (node_releases.json | selectattr('lts') | first).version }}"]
+      loop: [install, default]
 
 - name: Install npm global packages
   become: "{{ user_task_become | bool }}"
@@ -107,31 +61,80 @@
   environment:
     FNM_DIR: "{{ fnm_dir }}"
     FNM_PATH: "{{ fnm_dir }}"
-    PATH: "{{ fnm_dir }}/aliases/default/bin:{{ fnm_path_env }}"
+    PATH: "{{ fnm_dir }}/aliases/default/bin:{{ tools_path }}"
   loop: "{{ npm_global_packages }}"
+  when: default_npm.stat.exists or not ansible_check_mode
 
-# uv (Python package manager)
-- name: Check if uv is installed
-  ansible.builtin.stat:
-    path: "{{ user_home }}/.local/bin/uv"
-  register: uv_installed
-
-- name: Install uv
-  when: not uv_installed.stat.exists
+- name: Install uv tools
   become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
-  ansible.builtin.shell:
-    cmd: curl -LsSf https://astral.sh/uv/install.sh | sh
+  ansible.builtin.command:
+    argv:
+      - uv
+      - tool
+      - install
+      - "{{ item.package }}"
+    creates: "{{ user_home }}/.local/bin/{{ item.executable }}"
+  environment:
+    PATH: "{{ tools_path }}"
+  loop: "{{ uv_tools }}"
+  when: enable_work_apps | bool
 
-# bun
-- name: Check if bun is installed
-  ansible.builtin.stat:
-    path: "{{ user_home }}/.bun/bin/bun"
-  register: bun_installed
+- name: Check Poetry version
+  ansible.builtin.command:
+    argv:
+      - "{{ user_home }}/.local/bin/poetry"
+      - --version
+  register: poetry_version_check
+  changed_when: false
+  failed_when: false
+  environment:
+    PATH: "{{ tools_path }}"
+  when: enable_work_apps | bool
 
-- name: Install bun
-  when: not bun_installed.stat.exists
+- name: Install work Poetry version
   become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
-  ansible.builtin.shell:
-    cmd: curl -fsSL https://bun.sh/install | bash
+  ansible.builtin.command:
+    argv:
+      - uv
+      - tool
+      - install
+      - --force
+      - "poetry=={{ poetry_version }}"
+  environment:
+    PATH: "{{ tools_path }}"
+  when:
+    - enable_work_apps | bool
+    - not ansible_check_mode
+    - poetry_version_check.rc != 0 or ("version " ~ poetry_version) not in poetry_version_check.stdout
+
+- name: Check Poetry virtualenv creation config
+  ansible.builtin.command:
+    argv:
+      - "{{ user_home }}/.local/bin/poetry"
+      - config
+      - virtualenvs.create
+  register: poetry_virtualenvs_create_check
+  changed_when: false
+  failed_when: false
+  environment:
+    PATH: "{{ tools_path }}"
+  when: enable_work_apps | bool
+
+- name: Configure Poetry to use active Python environments
+  become: "{{ user_task_become | bool }}"
+  become_user: "{{ username }}"
+  ansible.builtin.command:
+    argv:
+      - "{{ user_home }}/.local/bin/poetry"
+      - config
+      - virtualenvs.create
+      - "{{ poetry_virtualenvs_create | string | lower }}"
+  environment:
+    PATH: "{{ tools_path }}"
+  when:
+    - enable_work_apps | bool
+    - not ansible_check_mode
+    - poetry_virtualenvs_create_check.rc == 0
+    - poetry_virtualenvs_create_check.stdout | trim != (poetry_virtualenvs_create | string | lower)

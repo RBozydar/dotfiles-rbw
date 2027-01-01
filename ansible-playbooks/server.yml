@@ -1,8 +1,5 @@
 - hosts: all
 
-  vars_files:
-    - vars/main.yml
-
   tasks:
   - name: Make sure repo dir exists
     ansible.builtin.file:
@@ -16,4 +13,4 @@
       dest: $HOME/repo/test-traefik
       single_branch: yes
       update: yes
-      accept_hostkey: yes
+      accept_hostkey: false

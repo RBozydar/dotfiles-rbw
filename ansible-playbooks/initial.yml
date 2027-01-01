@@ -1,4 +1,12 @@
 ---
+  - name: Refresh stale Ubuntu package metadata
+    become: yes
+    ansible.builtin.apt:
+      update_cache: true
+      cache_valid_time: 3600
+    when: ansible_facts['distribution'] == 'Ubuntu'
+    tags: [packages]
+
   - name: Install base packages
     become: yes
     ansible.builtin.package:
@@ -8,29 +16,26 @@
     tags:
       - packages
 
-  - name: Copy SSH public keys from Github
+  - name: Enroll explicitly requested SSH keys
+    become: "{{ user_task_become | bool }}"
+    become_user: "{{ username }}"
     ansible.posix.authorized_key:
       user: "{{ username }}"
       state: present
-      key: https://github.com/rbozydar.keys
-
-  - name: Create repo folder
-    ansible.builtin.file:
-      state: directory
-      dest: "{{ user_home }}/repo"
-
-  - name: Create compatibility symlink for legacy dotfiles path
-    ansible.builtin.file:
-      src: "{{ repo_root }}"
-      dest: "{{ legacy_repo_root }}"
-      state: link
-      force: yes
-    when: manage_legacy_repo_symlink | bool
+      key: "{{ item }}"
+    loop: "{{ ssh_authorized_keys }}"
+    when: not (enable_work_apps | bool)
+    no_log: true
+    tags: [security]
 
   - name: Create empty .zsh_secrets if missing
+    become: "{{ user_task_become | bool }}"
+    become_user: "{{ username }}"
     ansible.builtin.file:
       path: "{{ user_home }}/.zsh_secrets"
       state: touch
+      access_time: preserve
+      modification_time: preserve
       mode: '0600'
 
   - name: Install antidote (zsh plugin manager)

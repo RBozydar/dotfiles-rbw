@@ -5,14 +5,7 @@
       name: "*"
       state: latest
       update_cache: true
-
-  - name: Ensure Universe repository is enabled
-    become: yes
-    ansible.builtin.apt_repository:
-      repo: "deb http://archive.ubuntu.com/ubuntu {{ ansible_facts['distribution_release'] }} universe"
-      state: present
-    tags:
-      - packages
+    when: upgrade_system_packages | bool
 
   - name: Install Ubuntu packages
     become: yes
@@ -23,17 +16,18 @@
       - packages
 
   - name: Codex sandbox prerequisites
-    ansible.builtin.include_tasks: tasks/codex-sandbox.yml
+    ansible.builtin.import_tasks: tasks/codex-sandbox.yml
+    when: configure_codex | bool and enable_codex_sandbox_overrides | bool
     tags:
       - codex-sandbox
 
   - name: GH CLI
-    ansible.builtin.include_tasks: tasks/gh-cli.yml
+    ansible.builtin.import_tasks: tasks/gh-cli.yml
     tags:
       - gh-cli
 
   - name: Glow
-    ansible.builtin.include_tasks: tasks/glow.yml
+    ansible.builtin.import_tasks: tasks/glow.yml
     tags:
       - glow
 
@@ -50,6 +44,6 @@
       - nvidia
 
   - name: Homebrew
-    ansible.builtin.include_tasks: tasks/homebrew.yml
+    ansible.builtin.import_tasks: tasks/homebrew.yml
     tags:
       - homebrew

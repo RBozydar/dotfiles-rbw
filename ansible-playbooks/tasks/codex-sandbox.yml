@@ -1,18 +1,14 @@
 ---
-- name: Install Codex sandbox sysctl overrides
+- name: Verify that the optional kernel settings and AppArmor profile exist
   become: yes
-  ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../misc/etc/sysctl.d/99-codex-sandbox.conf"
-    dest: /etc/sysctl.d/99-codex-sandbox.conf
-    owner: root
-    group: root
-    mode: "0644"
-  register: codex_sandbox_sysctl
-
-- name: Apply Codex sandbox sysctl overrides
-  become: yes
-  ansible.builtin.command: sysctl -p /etc/sysctl.d/99-codex-sandbox.conf
-  when: codex_sandbox_sysctl.changed
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /proc/sys/kernel/unprivileged_userns_clone
+    - /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+    - /usr/share/apparmor/extra-profiles/bwrap-userns-restrict
+  register: sandbox_support
+  failed_when: not sandbox_support.stat.exists
 
 - name: Install bwrap AppArmor profile
   become: yes
@@ -23,16 +19,21 @@
     owner: root
     group: root
     mode: "0644"
-  register: codex_sandbox_bwrap_apparmor
+  register: sandbox_profile
 
-- name: Reload bwrap AppArmor profile
+- name: Load the profile before changing system policy
   become: yes
   ansible.builtin.command: apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
-  when: codex_sandbox_bwrap_apparmor.changed
+  when: sandbox_profile.changed
 
-- name: Reload AppArmor
+- name: Apply explicitly requested host-wide namespace overrides
   become: yes
-  ansible.builtin.systemd:
-    name: apparmor
-    state: reloaded
-  when: codex_sandbox_bwrap_apparmor.changed
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/99-codex-sandbox.conf
+    sysctl_set: true
+    state: present
+  loop:
+    - {key: kernel.unprivileged_userns_clone, value: '1'}
+    - {key: kernel.apparmor_restrict_unprivileged_userns, value: '0'}

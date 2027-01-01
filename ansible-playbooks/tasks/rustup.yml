@@ -9,7 +9,8 @@
   become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
   ansible.builtin.shell:
-    cmd: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+    executable: /bin/bash
+    cmd: set -o pipefail && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain stable
 
 - name: Install cargo-update
   become: "{{ user_task_become | bool }}"
@@ -26,16 +27,18 @@
   ansible.builtin.command:
     cmd: nvidia-smi -L
   register: colgrep_nvidia_smi
+  check_mode: false
   changed_when: false
   failed_when: false
   when:
     - ansible_facts['system'] == 'Linux'
     - enable_nvidia | bool
+    - has_nvidia_gpu | default(false) | bool
 
 - name: Set colgrep install arguments
   ansible.builtin.set_fact:
     colgrep_cargo_features: >-
-      {%- set has_nvidia = enable_nvidia | bool and target_system == 'Linux' and (colgrep_nvidia_smi is defined) and colgrep_nvidia_smi.rc == 0 -%}
+      {%- set has_nvidia = enable_nvidia | bool and target_system == 'Linux' and (colgrep_nvidia_smi.rc | default(1)) == 0 -%}
       {%- if target_system == 'Darwin' -%}
       accelerate,coreml
       {%- elif target_system == 'Linux' and has_nvidia -%}
@@ -50,9 +53,11 @@
   become: "{{ user_task_become | bool }}"
   become_user: "{{ username }}"
   ansible.builtin.command:
-    argv: "{{ [user_home ~ '/.cargo/bin/cargo', 'install', '--force', 'colgrep'] + (['--features', colgrep_cargo_features | trim] if (colgrep_cargo_features | trim) else []) }}"
+    argv: "{{ [user_home ~ '/.cargo/bin/cargo', 'install', 'colgrep'] + (['--force'] if refresh_colgrep | bool else []) + (['--features', colgrep_cargo_features | trim] if (colgrep_cargo_features | trim) else []) }}"
+  register: colgrep_install
+  changed_when: "'Ignored package' not in colgrep_install.stderr"
   environment:
-    PATH: "{{ user_home }}/.cargo/bin:{{ ansible_facts['env']['PATH'] }}"
+    PATH: "{{ user_home }}/.cargo/bin:{{ homebrew_path_env }}"
 
 - name: Set GPU colgrep model
   become: "{{ user_task_become | bool }}"
@@ -64,7 +69,8 @@
   when:
     - ansible_facts['system'] == 'Linux'
     - enable_nvidia | bool
-    - (colgrep_nvidia_smi is defined) and colgrep_nvidia_smi.rc == 0
+    - has_nvidia_gpu | default(false) | bool
+    - (colgrep_nvidia_smi.rc | default(1)) == 0
 
 - name: Set GPU colgrep precision
   become: "{{ user_task_become | bool }}"
@@ -76,7 +82,8 @@
   when:
     - ansible_facts['system'] == 'Linux'
     - enable_nvidia | bool
-    - (colgrep_nvidia_smi is defined) and colgrep_nvidia_smi.rc == 0
+    - has_nvidia_gpu | default(false) | bool
+    - (colgrep_nvidia_smi.rc | default(1)) == 0
 
 - name: Set GPU colgrep pooling
   become: "{{ user_task_become | bool }}"
@@ -88,4 +95,5 @@
   when:
     - ansible_facts['system'] == 'Linux'
     - enable_nvidia | bool
-    - (colgrep_nvidia_smi is defined) and colgrep_nvidia_smi.rc == 0
+    - has_nvidia_gpu | default(false) | bool
+    - (colgrep_nvidia_smi.rc | default(1)) == 0

@@ -29,7 +29,7 @@ cross-machine setup, not as a production service.
 - NVIDIA-specific tooling must stay behind `enable_nvidia`.
 - Private/personal macOS apps must stay behind `enable_private_apps`.
 - Work-safe common macOS apps belong in common macOS lists; personal apps do not.
-- Codex and Claude settings should use non-destructive merge behavior rather
+- Codex settings should use non-destructive merge behavior rather
   than full-file symlinks when machine-local state is expected.
 
 ## Validation
@@ -40,7 +40,7 @@ For small shell/config/doc changes, prefer focused checks:
 git diff --check
 zsh -n home/.zshrc home/.zsh_exports
 sh -n ansible-playbooks/files/macos/defaults.sh
-python3 -m py_compile ansible-playbooks/files/codex/merge-config.py ansible-playbooks/files/claude/merge-settings.py
+python3 -m py_compile ansible-playbooks/files/codex/merge-config.py
 ruby -ryaml -e 'ARGV.each { |p| YAML.load_file(p); puts p }' ansible-playbooks/vars/*.yml ansible-playbooks/tasks/*.yml
 ```
 
