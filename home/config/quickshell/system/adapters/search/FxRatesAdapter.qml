@@ -101,7 +101,7 @@ Scope {
     }
 
     function loadCachedDocument(): void {
-        const parsed = FxRatesModel.parseRatesDocumentJson(String(ratesCacheFile.text || ""));
+        const parsed = FxRatesModel.parseRatesDocumentJson(String(ratesCacheFile.text() || ""));
         if (parsed) {
             applyDocument(parsed, "ok");
             return;
@@ -232,7 +232,7 @@ Scope {
             if (root.ratesDocumentOverride !== null && root.ratesDocumentOverride !== undefined)
                 return;
 
-            const parsed = FxRatesModel.parseRatesDocumentJson(String(ratesCacheFile.text || ""));
+            const parsed = FxRatesModel.parseRatesDocumentJson(String(ratesCacheFile.text() || ""));
             if (!parsed)
                 return;
 
@@ -257,6 +257,8 @@ Scope {
         // qmllint disable signal-handler-parameters
         onExited: {
             root.refreshing = false;
+            if (!root.enabled || root.ratesDocumentOverride != null)
+                return;
 
             const stdoutText = String(ratesOutput.text ?? "");
             const stderrText = String(ratesErrors.text ?? "").trim();

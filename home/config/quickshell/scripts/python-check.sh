@@ -18,17 +18,15 @@ if command -v uv >/dev/null 2>&1 && [ -f "$root_dir/pyproject.toml" ]; then
 	UV_CACHE_DIR="$uv_cache_dir" XDG_CACHE_HOME="$uv_cache_dir" \
 		uv run ruff check \
 		scripts/fetch_meteo_forecast.py \
-		scripts/codex_rpc_probe.py \
-		tests/test_fetch_meteo_forecast.py \
-		tests/test_codex_rpc_probe.py
+		scripts/fetch-fx-rates-ecb.py \
+		tests/test_fetch_meteo_forecast.py
 	UV_CACHE_DIR="$uv_cache_dir" XDG_CACHE_HOME="$uv_cache_dir" \
 		uv run mypy \
 		scripts/fetch_meteo_forecast.py \
-		scripts/codex_rpc_probe.py \
-		tests/test_fetch_meteo_forecast.py \
-		tests/test_codex_rpc_probe.py
+		scripts/fetch-fx-rates-ecb.py \
+		tests/test_fetch_meteo_forecast.py
 	UV_CACHE_DIR="$uv_cache_dir" XDG_CACHE_HOME="$uv_cache_dir" \
-		uv run pytest tests/test_fetch_meteo_forecast.py tests/test_codex_rpc_probe.py
+		uv run pytest tests/test_fetch_meteo_forecast.py
 	exit 0
 fi
 
@@ -38,5 +36,5 @@ if ! command -v python3 >/dev/null 2>&1; then
 fi
 
 PYTHONPYCACHEPREFIX="$pycache_dir" python3 -m py_compile \
-	"$script_dir/fetch_meteo_forecast.py" \
-	"$script_dir/codex_rpc_probe.py"
+	"$script_dir/fetch-fx-rates-ecb.py" \
+	"$script_dir/fetch_meteo_forecast.py"

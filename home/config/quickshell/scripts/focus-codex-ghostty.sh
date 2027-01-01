@@ -29,5 +29,5 @@ target=$(
 workspace_id=${target%% *}
 window_address=${target#* }
 
-hyprctl dispatch workspace "$workspace_id" >/dev/null
-hyprctl dispatch focuswindow "address:$window_address" >/dev/null
+hyprctl dispatch "hl.dsp.focus({ workspace = $workspace_id })" >/dev/null
+hyprctl dispatch "hl.dsp.focus({ window = \"address:$window_address\" })" >/dev/null

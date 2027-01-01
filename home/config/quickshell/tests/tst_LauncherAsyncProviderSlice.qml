@@ -191,7 +191,7 @@ TestCase {
                 id: "broken:item",
                 title: "Broken Item",
                 provider: "apps"
-                // Missing action.type; should fail validation and still clear pending.
+            // Missing action.type; should fail validation and still clear pending.
             }
         ]);
 

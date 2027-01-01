@@ -64,8 +64,8 @@ TestCase {
             messages.push(message);
         });
         compare(messages.length, 2);
-        compare(messages[0], "focusmonitor DP-1");
-        compare(messages[1], "focusworkspaceoncurrentmonitor 5");
+        compare(messages[0], 'hl.dsp.focus({ monitor = "DP-1" })');
+        compare(messages[1], 'hl.dsp.focus({ workspace = "5", on_current_monitor = true })');
     }
 
     function test_dispatchFocusWorkspace_skips_monitor_target_when_screen_key_is_blank() {
@@ -74,7 +74,7 @@ TestCase {
             messages.push(message);
         });
         compare(messages.length, 1);
-        compare(messages[0], "focusworkspaceoncurrentmonitor 6");
+        compare(messages[0], 'hl.dsp.focus({ workspace = "6", on_current_monitor = true })');
     }
 
     function test_createSnapshotsForScreens_uses_unique_unknown_screen_fallback_keys() {

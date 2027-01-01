@@ -7,7 +7,7 @@ root_dir=$(dirname "$script_dir")
 shell_entry="$root_dir/shell.qml"
 require_live="${INTEGRATION_SMOKE_REQUIRE_LIVE:-0}"
 
-if ! qs list 2>/dev/null | grep -F "Config path: $shell_entry" >/dev/null 2>&1; then
+if ! qs list -p "$root_dir" 2>/dev/null | grep -F "Config path: $shell_entry" >/dev/null 2>&1; then
 	if [ "$require_live" = "1" ]; then
 		printf '%s\n' "integration-smoke: no live quickshell instance for $shell_entry" >&2
 		exit 1

@@ -5,7 +5,7 @@ import "../../core/contracts/operation-outcome.js" as OperationOutcomes
 import "../../core/domain/compositor/workspace-store.js" as WorkspaceStore
 import QtQml
 import Quickshell
-import Quickshell.Hyprland
+import Quickshell.Hyprland._Ipc
 
 QtObject {
     id: root

@@ -9,6 +9,9 @@ Item {
     required property var screen
     required property var chromeBridge
     required property var notificationsBridge
+    property var trayInteropAdapter: null
+    property var windowActivationAdapter: null
+    property var keyboardLayoutAdapter: null
 
     property var brightnessMonitor: null
     property var runCommand
@@ -16,24 +19,20 @@ Item {
     readonly property var audioState: root.chromeBridge ? root.chromeBridge.audio : null
     readonly property var mediaState: root.chromeBridge ? root.chromeBridge.media : null
     readonly property var connectivityState: root.chromeBridge ? root.chromeBridge.connectivity : null
-    readonly property var codexUsageState: root.chromeBridge ? root.chromeBridge.codexUsageState : null
     readonly property var systemStatsState: root.chromeBridge ? root.chromeBridge.systemStats : null
     readonly property var homeAssistantState: root.chromeBridge ? root.chromeBridge.homeAssistant : null
 
     readonly property alias mediaChip: mediaChip
-    readonly property alias audioChip: audioChip
-    readonly property alias brightnessChip: brightnessChip
+    readonly property alias audioChip: audioChipItem
+    readonly property alias brightnessChip: brightnessChipItem
     readonly property alias homeChip: homeChip
     readonly property alias resourcesChip: resourcesChip
-    readonly property alias codexChip: codexChip
-    readonly property alias networkChip: networkChip
-    readonly property alias bluetoothChip: bluetoothChip
+    readonly property alias networkChip: networkChipItem
+    readonly property alias bluetoothChip: bluetoothChipItem
     readonly property alias launcherChip: launcherChip
     readonly property alias notificationChip: notificationChip
-    readonly property Item hoveredControlCenterTarget: audioChip.hovered ? audioChip : (brightnessChip.visible && brightnessChip.hovered ? brightnessChip : (networkChip.hovered ? networkChip : (bluetoothChip.hovered ? bluetoothChip : null)))
+    readonly property Item hoveredControlCenterTarget: audioChipItem.hovered ? audioChipItem : (brightnessChipItem.visible && brightnessChipItem.hovered ? brightnessChipItem : (networkChipItem.hovered ? networkChipItem : (bluetoothChipItem.hovered ? bluetoothChipItem : null)))
     readonly property bool controlCenterHovered: hoveredControlCenterTarget !== null
-
-    signal codexRequested
 
     implicitWidth: rightRow.implicitWidth
     implicitHeight: rightRow.implicitHeight
@@ -59,7 +58,7 @@ Item {
         }
 
         BarPrimitives.StatusChip {
-            id: audioChip
+            id: audioChipItem
 
             icon: root.audioState && root.audioState.muted ? "󰖁" : (root.audioState && root.audioState.volumePercent < 34 ? "" : (root.audioState && root.audioState.volumePercent < 67 ? "" : ""))
             accent: Theme.primary
@@ -79,7 +78,7 @@ Item {
         }
 
         BarPrimitives.StatusChip {
-            id: brightnessChip
+            id: brightnessChipItem
 
             visible: root.brightnessMonitor?.available ?? false
             icon: "󰃞"
@@ -121,16 +120,6 @@ Item {
         }
 
         BarPrimitives.StatusChip {
-            id: codexChip
-
-            visible: root.codexUsageState ? root.codexUsageState.hasData || root.codexUsageState.errorMessage.length > 0 : false
-            icon: "󰚩"
-            accent: !root.codexUsageState || !root.codexUsageState.available ? Theme.roleOnSurfaceVariant : (root.codexUsageState.weeklyUsedPercent >= 90 ? Theme.error : (root.codexUsageState.weeklyUsedPercent >= 75 ? Theme.tertiary : Theme.primary))
-            label: !root.codexUsageState || !root.codexUsageState.hasData ? "Codex --" : `Codex ${Math.round(root.codexUsageState.weeklyUsedPercent)}%${root.codexUsageState.stale ? " ~" : ""}`
-            onClicked: root.codexRequested()
-        }
-
-        BarPrimitives.StatusChip {
             id: launcherChip
 
             icon: "󰍉"
@@ -141,7 +130,7 @@ Item {
         }
 
         BarPrimitives.StatusChip {
-            id: networkChip
+            id: networkChipItem
 
             icon: root.connectivityState && root.connectivityState.networkKind === "wifi" ? "" : (root.connectivityState && root.connectivityState.networkKind === "ethernet" ? "" : "")
             accent: root.connectivityState && root.connectivityState.networkConnected ? Theme.secondary : Theme.roleOnSurfaceVariant
@@ -151,7 +140,7 @@ Item {
         }
 
         BarPrimitives.StatusChip {
-            id: bluetoothChip
+            id: bluetoothChipItem
 
             icon: ""
             accent: root.connectivityState && root.connectivityState.bluetoothEnabled ? Theme.primary : Theme.roleOnSurfaceVariant
@@ -159,7 +148,25 @@ Item {
             onClicked: root.runCommand(["blueman-manager"])
         }
 
-        BarPrimitives.TrayStrip {}
+        BarPrimitives.StatusChip {
+            id: keyboardChip
+
+            objectName: "keyboardLayoutChip"
+            visible: root.keyboardLayoutAdapter !== null
+            icon: "󰌌"
+            accent: root.keyboardLayoutAdapter && root.keyboardLayoutAdapter.available ? Theme.secondary : Theme.roleOnSurfaceVariant
+            label: root.keyboardLayoutAdapter ? root.keyboardLayoutAdapter.label : "--"
+            onClicked: {
+                if (root.keyboardLayoutAdapter)
+                    root.keyboardLayoutAdapter.next();
+            }
+        }
+
+        BarPrimitives.TrayStrip {
+            screen: root.screen
+            trayInteropAdapter: root.trayInteropAdapter
+            windowActivationAdapter: root.windowActivationAdapter
+        }
 
         BarPrimitives.StatusChip {
             id: notificationChip

@@ -28,9 +28,7 @@ if [ -z "${WAYLAND_DISPLAY-}" ] && [ -z "${DISPLAY-}" ]; then
 	exit 1
 fi
 
-if ! timeout 5s qs -p "$root_dir" >"$log_file" 2>&1; then
-	status=$?
-fi
+timeout 5s qs -p "$root_dir" >"$log_file" 2>&1 || status=$?
 
 case "$status" in
 0 | 124)

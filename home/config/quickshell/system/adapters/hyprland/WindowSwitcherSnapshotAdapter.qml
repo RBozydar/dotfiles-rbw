@@ -1,7 +1,7 @@
 import "window-switcher-snapshot-adapter.js" as WindowSnapshotModel
 import QtQml
 import Quickshell
-import Quickshell.Hyprland
+import Quickshell.Hyprland._Ipc
 import Quickshell.Io
 
 Scope {

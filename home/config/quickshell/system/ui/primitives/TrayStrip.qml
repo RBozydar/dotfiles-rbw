@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.SystemTray
@@ -6,6 +7,10 @@ import "." as PrimitiveLocal
 
 Rectangle {
     id: root
+
+    required property var screen
+    property var trayInteropAdapter: null
+    property var windowActivationAdapter: null
 
     visible: trayRepeater.count > 0
     radius: Theme.chipRadius
@@ -24,13 +29,22 @@ Rectangle {
         Repeater {
             id: trayRepeater
 
-            model: SystemTray.items.values
+            model: SystemTray.items
 
             PrimitiveLocal.TrayItem {
                 required property var modelData
 
                 item: modelData
+                trayMenu: trayContextMenu
+                trayInteropAdapter: root.trayInteropAdapter
+                windowActivationAdapter: root.windowActivationAdapter
             }
         }
+    }
+
+    PrimitiveLocal.TrayContextMenu {
+        id: trayContextMenu
+
+        screen: root.screen
     }
 }

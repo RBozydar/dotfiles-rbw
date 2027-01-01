@@ -84,7 +84,12 @@ function dispatchFocusWorkspace(command, dispatchFn) {
     const screenKey = String(command.payload.screenKey || "");
     const workspaceId = String(command.payload.workspaceId);
 
-    if (screenKey.length > 0) dispatchFn("focusmonitor " + screenKey);
+    if (screenKey.length > 0)
+        dispatchFn("hl.dsp.focus({ monitor = " + JSON.stringify(screenKey) + " })");
 
-    dispatchFn("focusworkspaceoncurrentmonitor " + workspaceId);
+    dispatchFn(
+        "hl.dsp.focus({ workspace = " +
+            JSON.stringify(workspaceId) +
+            ", on_current_monitor = true })",
+    );
 }

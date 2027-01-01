@@ -22,12 +22,12 @@ Variants {
                 selectedAddress: ""
             })
         readonly property var focusedScreen: root.shell && root.shell.shellChromeBridge ? root.shell.shellChromeBridge.focusedScreen : null
-        readonly property bool onFocusedScreen: focusedScreen !== null && String(focusedScreen.name || "") === String(modelData.name || "")
+        readonly property bool isFocusedScreen: focusedScreen !== null && String(focusedScreen.name || "") === String(modelData.name || "")
         readonly property var entries: Array.isArray(switcherState.entries) ? switcherState.entries : []
         readonly property int selectedIndex: Number(switcherState.selectedIndex)
 
         screen: modelData
-        visible: switcherState.open === true && onFocusedScreen
+        visible: switcherState.open === true && isFocusedScreen
         color: "transparent"
         exclusiveZone: 0
         exclusionMode: ExclusionMode.Ignore

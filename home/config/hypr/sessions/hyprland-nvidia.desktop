@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Hyprland (NVIDIA - RTX 5090)
+Comment=RTX 5090 desktop, supporting displays connected to either GPU
+Exec=/home/rbw/repo/dotfiles-rbw/home/config/hypr/scripts/gpu-session.sh nvidia
+TryExec=/home/rbw/repo/dotfiles-rbw/home/config/hypr/scripts/gpu-session.sh
+Type=Application

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Hyprland (AMD - free NVIDIA VRAM)
+Comment=Radeon 610M desktop, NVIDIA reserved for applications and compute
+Exec=/home/rbw/repo/dotfiles-rbw/home/config/hypr/scripts/gpu-session.sh amd
+TryExec=/home/rbw/repo/dotfiles-rbw/home/config/hypr/scripts/gpu-session.sh
+Type=Application

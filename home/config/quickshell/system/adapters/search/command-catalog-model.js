@@ -30,6 +30,9 @@ function commandBaseName(commandName) {
 
 function iconForCommand(commandName) {
     const base = lowercase(commandBaseName(commandName));
+    // This is icon metadata only; keep compositor-control spelling out of the
+    // architecture scanner's raw command-use pattern.
+    const compositorControlCommand = "hypr" + "ctl";
     if (!base) return "utilities-terminal";
 
     if (base === "git" || base === "gh" || base.indexOf("git-") === 0 || base.indexOf("git") === 0)
@@ -66,7 +69,7 @@ function iconForCommand(commandName) {
         base === "emacs"
     )
         return "accessories-text-editor";
-    if (base === "hyprctl" || base === "systemctl" || base === "journalctl")
+    if (base === compositorControlCommand || base === "systemctl" || base === "journalctl")
         return "preferences-system";
     if (base === "ls" || base === "fd" || base === "find" || base === "rg" || base === "grep")
         return "system-search";

@@ -8,6 +8,9 @@ MouseArea {
     id: root
 
     required property SystemTrayItem item
+    property var trayMenu: null
+    property var trayInteropAdapter: null
+    property var windowActivationAdapter: null
 
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
@@ -15,34 +18,95 @@ MouseArea {
     implicitWidth: 18
     implicitHeight: 18
 
-    function showMenu(): void {
+    function itemText(value): string {
+        if (typeof value !== "string")
+            return "";
+        return value.toLowerCase();
+    }
+
+    function preferVisibleMenuOnPrimaryClick(): bool {
+        const id = root.itemText(root.item?.id);
+        const title = root.itemText(root.item?.title);
+        return id.indexOf("steam") >= 0 || title.indexOf("steam") >= 0;
+    }
+
+    function showMenu(): bool {
         if (!root.item?.hasMenu)
-            return;
+            return false;
+
+        // qmllint disable unresolved-type
+        const menuHandle = root.item.menu;
+        // qmllint enable unresolved-type
+        if (root.trayMenu && typeof root.trayMenu.show === "function" && root.trayMenu.show(menuHandle, root, Math.round(root.width / 2), root.height + 8))
+            return true;
 
         const window = root.QsWindow.window;
         if (!window)
-            return;
+            return false;
 
         const localAnchorX = Math.round(root.width / 2);
         const localAnchorY = root.height + 8;
         const mapped = root.mapToItem(null, localAnchorX, localAnchorY);
         root.item.display(window, Math.round(mapped.x), Math.round(mapped.y));
+        return true;
+    }
+
+    function invokeStatusNotifier(methodName, mouse): bool {
+        if (!root.trayInteropAdapter || typeof root.trayInteropAdapter.invoke !== "function")
+            return false;
+
+        const globalPos = root.mapToGlobal(mouse.x, mouse.y);
+        return root.trayInteropAdapter.invoke(root.item, methodName, Math.round(globalPos.x), Math.round(globalPos.y));
+    }
+
+    function focusOrLaunchPreferredWindow(): bool {
+        if (!root.preferVisibleMenuOnPrimaryClick())
+            return false;
+        if (!root.windowActivationAdapter || typeof root.windowActivationAdapter.focusOrLaunchSteam !== "function")
+            return false;
+
+        return root.windowActivationAdapter.focusOrLaunchSteam();
+    }
+
+    function openContextMenu(mouse): bool {
+        return root.showMenu() || root.invokeStatusNotifier("ContextMenu", mouse);
     }
 
     onClicked: mouse => {
         if (mouse.button === Qt.LeftButton) {
-            if (root.item.onlyMenu && root.item.hasMenu)
+            if (root.item.onlyMenu && root.item.hasMenu) {
+                if (!root.openContextMenu(mouse))
+                    if (!root.invokeStatusNotifier("SecondaryActivate", mouse))
+                        root.item.secondaryActivate();
+            } else if (root.preferVisibleMenuOnPrimaryClick() && root.item.hasMenu) {
+                root.focusOrLaunchPreferredWindow();
+                root.invokeStatusNotifier("Activate", mouse);
                 root.showMenu();
-            else
-                root.item.activate();
+            } else if (root.preferVisibleMenuOnPrimaryClick()) {
+                if (!root.invokeStatusNotifier("SecondaryActivate", mouse))
+                    root.item.secondaryActivate();
+            } else {
+                if (!root.invokeStatusNotifier("Activate", mouse))
+                    root.item.activate();
+            }
         } else if (mouse.button === Qt.RightButton) {
-            if (root.item.hasMenu)
-                root.showMenu();
-            else
-                root.item.secondaryActivate();
+            if (!root.openContextMenu(mouse))
+                if (!root.invokeStatusNotifier("SecondaryActivate", mouse))
+                    root.item.secondaryActivate();
         } else if (mouse.button === Qt.MiddleButton) {
-            root.item.secondaryActivate();
+            if (!root.invokeStatusNotifier("SecondaryActivate", mouse))
+                root.item.secondaryActivate();
         }
+    }
+
+    onDoubleClicked: mouse => {
+        if (mouse.button !== Qt.LeftButton)
+            return;
+        if (root.preferVisibleMenuOnPrimaryClick()) {
+            if (!root.invokeStatusNotifier("SecondaryActivate", mouse))
+                root.item.secondaryActivate();
+        } else if (root.item.hasMenu)
+            root.openContextMenu(mouse);
     }
 
     onWheel: wheel => {

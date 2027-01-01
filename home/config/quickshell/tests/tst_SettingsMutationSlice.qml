@@ -237,7 +237,7 @@ TestCase {
             {
                 kind: "query",
                 query: "firefox",
-                at: "2026-04-17T10:00:00.000Z",
+                at: new Date(Date.now() - 2000).toISOString(),
                 source: "launcher.search"
             },
             {
@@ -282,19 +282,19 @@ TestCase {
             {
                 kind: "query",
                 query: "alpha",
-                at: "2026-04-17T10:00:00.000Z",
+                at: new Date(Date.now() - 2000).toISOString(),
                 source: "launcher.search"
             },
             {
                 kind: "query",
                 query: "beta",
-                at: "2026-04-17T10:01:00.000Z",
+                at: new Date(Date.now() - 1000).toISOString(),
                 source: "launcher.search"
             },
             {
                 kind: "query",
                 query: "gamma",
-                at: "2026-04-17T10:02:00.000Z",
+                at: new Date().toISOString(),
                 source: "launcher.search"
             }
         ], {
@@ -315,7 +315,7 @@ TestCase {
             {
                 kind: "query",
                 query: "wezterm",
-                at: "2026-04-17T10:00:00.000Z",
+                at: new Date(Date.now() - 2000).toISOString(),
                 source: "launcher.search"
             },
             {

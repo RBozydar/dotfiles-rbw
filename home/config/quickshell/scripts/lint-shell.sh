@@ -7,6 +7,8 @@ script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 scripts="
 $script_dir/connectivity-status.sh
 $script_dir/focus-codex-ghostty.sh
+$script_dir/tray-invoke.sh
+$script_dir/restart-quickshell.sh
 $script_dir/arch-check.sh
 $script_dir/format.sh
 $script_dir/lint-node.sh

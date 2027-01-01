@@ -6,7 +6,7 @@ import "../../core/contracts/window-switcher-contracts.js" as WindowSwitcherCont
 import "../../core/domain/window-switcher/window-switcher-store.js" as WindowSwitcherStore
 import QtQml
 import Quickshell
-import Quickshell.Hyprland
+import Quickshell.Hyprland._Ipc
 
 Scope {
     id: root
@@ -15,7 +15,7 @@ Scope {
     property int storeRevision: 0
     readonly property var snapshot: windowSnapshotAdapter.snapshot
     readonly property var state: {
-        root.storeRevision;
+        const _ = root.storeRevision;
         return root.store && root.store.state ? root.store.state : {
             open: false,
             entries: [],
@@ -34,7 +34,7 @@ Scope {
             validateFocusWindowCommand: WindowSwitcherContracts.validateFocusWindowCommand,
             pickInitialSelectionIndex: HyprlandWindowSwitcherModel.pickInitialSelectionIndex,
             dispatchFocusWindow: function (command) {
-                Hyprland.dispatch("focuswindow address:" + command.payload.address);
+                Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:" + command.payload.address) + " })");
             },
             outcomes: OperationOutcomes
         };

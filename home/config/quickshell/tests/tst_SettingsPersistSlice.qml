@@ -53,7 +53,7 @@ TestCase {
             {
                 kind: "query",
                 query: "firefox",
-                at: "2026-04-17T10:00:00.000Z",
+                at: new Date().toISOString(),
                 source: "launcher.search"
             },
             {

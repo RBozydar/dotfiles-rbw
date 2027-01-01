@@ -40,14 +40,16 @@ sh "$script_dir/cutover-status.sh"
 printf '%s\n' "[5/8] tests"
 "$script_dir/python-check.sh"
 "$script_dir/qml-test.sh"
+sh "$script_dir/../tests/tray-invoke.sh"
+if command -v qs >/dev/null 2>&1; then
+	sh "$script_dir/../tests/fx-cache.sh"
+fi
 
 printf '%s\n' "[6/8] smoke"
 if [ -n "${WAYLAND_DISPLAY-}" ] || [ -n "${DISPLAY-}" ]; then
 	smoke_log=$(mktemp)
 	smoke_status=0
-	if ! "$script_dir/smoke-load.sh" >"$smoke_log" 2>&1; then
-		smoke_status=$?
-	fi
+	"$script_dir/smoke-load.sh" >"$smoke_log" 2>&1 || smoke_status=$?
 
 	if [ "$smoke_status" -eq 0 ]; then
 		:

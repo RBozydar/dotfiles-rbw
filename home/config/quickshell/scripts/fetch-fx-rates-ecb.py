@@ -54,7 +54,8 @@ def fetch_xml(url: str, timeout_seconds: float) -> bytes:
     )
     try:
         with urlopen(request, timeout=timeout_seconds) as response:
-            return response.read()
+            payload: bytes = response.read()
+            return payload
     except HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")
         raise FxRatesError(f"HTTP {exc.code} while requesting {url}: {detail}") from exc

@@ -2009,60 +2009,168 @@ Validation snapshot:
     - `/home/rbw/repo/dotfiles-rbw/home/config/quickshell/scripts/shellctl launcher.search ">fx usd to pln"`
     - `/home/rbw/repo/dotfiles-rbw/home/config/quickshell/scripts/shellctl integrations.health`
 
-### Codex Weekly Usage Bar Module (2026-04-21)
+### Tray Interop Reliability (Steam-focused) (2026-04-22)
 
-- Added a dedicated `CodexUsage` singleton service:
-    - new file: `services/CodexUsage.qml`.
-    - polls `scripts/codex_rpc_probe.py` every 3 minutes.
-    - exposes stable status fields for bar usage:
-      `available`, `hasData`, `stale`, `errorMessage`,
-      `weeklyUsedPercent`, `weeklyRemainingPercent`, `weeklyResetsAt`
-      (plus five-hour/account/credits metadata for future popout use).
-- Registered service in both module manifests:
-    - `services/qmldir`
-    - `qs/services/qmldir`
-- Wired service through shell chrome bridge:
-    - `system/ui/bridges/ShellChromeBridge.qml`
-      now exports `codexUsageState`.
-- Added right-side bar chip:
-    - `system/ui/modules/bar/BarRight.qml`
-    - label format: `Codex <weeklyUsedPercent>%`
-    - stale marker (`~`) retained on failed refresh after prior success
-    - click triggers immediate `CodexUsage.refresh()`
-- Runtime regression discovered and fixed during delivery:
-    - `codex_rpc_probe.py` assumed top-level `rateLimits` shape.
-    - live Codex JSON-RPC returns response envelopes with `result`.
-    - fixed by unwrapping envelope payloads defensively in
-      `unwrap_rpc_result(...)`.
-    - added test coverage:
-      `test_build_success_payload_maps_jsonrpc_envelope_shape`.
+- Investigated local reference shell implementations (no external dependency):
+    - `hyprland-shells-repo/.../TopBar.qml` variants use left-click activate and
+      right-click menu open.
+    - `hyprland-shells-repo/shell/quickshell/Widgets/Tray.qml` uses
+      left-click activate and explicit menu open from right-click.
+- Updated `system/ui/primitives/TrayItem.qml` interaction policy:
+    - preserved standard behavior:
+      left-click `activate`, right-click context menu when available,
+      middle-click `secondaryActivate`.
+    - added Steam-targeted fallback for known tray behavior mismatch:
+      if tray item id/title resolves to Steam and it has a menu, primary click
+      opens the menu (prevents no-op click path).
+    - added left-button double-click fallback to open menu when present.
+    - retained existing menu positioning through `display(window, x, y)` with
+      `QsWindow.window` anchoring.
 
 Validation snapshot:
 
-- `./scripts/python-check.sh` (from `home/config/quickshell`)
-- `python3 /home/rbw/repo/dotfiles-rbw/home/config/quickshell/scripts/codex_rpc_probe.py --cwd /home/rbw/repo`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell lint`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell qmltest`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell smoke`
+- `/home/rbw/repo/dotfiles-rbw/home/config/quickshell/scripts/restart-quickshell.sh`
+
+### Tray Interop Reliability (ProtonVPN + Steam follow-up) (2026-04-22)
+
+- Root cause from Quickshell runtime source (`src/services/status_notifier/item.cpp`):
+    - `SystemTrayItem.activate()` and `secondaryActivate()` call DBus methods
+      with hardcoded `(0, 0)` coordinates.
+    - some tray apps (notably ProtonVPN/Steam variants) ignore or mishandle
+      this and appear non-interactive from the bar.
+- Implemented explicit adapter-owned SNI interop:
+    - new adapter:
+      `system/adapters/quickshell/StatusNotifierInteropAdapter.qml`.
+    - adapter now dispatches `Activate`, `SecondaryActivate`, and `ContextMenu`
+      via DBus with real pointer coordinates from UI click location.
+    - adapter includes startup reconciliation for name-backed SNI services
+      (`org.kde.StatusNotifierItem-*`) to re-register them with
+      `org.kde.StatusNotifierWatcher` after shell restart.
+- Wired tray UI to adapter path:
+    - `TrayItem.qml` no longer shells out directly.
+    - `TrayItem` now calls adapter `invoke(...)` for click actions and keeps
+      `display(...)` fallback for menu rendering compatibility.
+    - adapter propagated through `TrayStrip`, `BarRight`, `BarScreen`, and
+      `BarRoot`.
+- Verified ProtonVPN restart regression fix:
+    - after restarting quickshell, ProtonVPN now reappears in
+      `RegisteredStatusNotifierItems` automatically (no manual app restart).
+
+Validation snapshot:
+
 - `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell lint`
 - `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell qmltest`
 - `/home/rbw/repo/dotfiles-rbw/home/config/quickshell/scripts/restart-quickshell.sh`
 
-### Codex Usage Popout Bars (2026-04-21)
+Superseded detail:
 
-- Added a dedicated Codex usage popout component:
-    - new file: `system/ui/modules/bar/popouts/CodexUsagePopout.qml`.
-    - renders two explicit 0–100 fill bars:
-        - `Session (5h)` from `fiveHourUsedPercent`
-        - `Weekly` from `weeklyUsedPercent`
-    - includes reset timestamps and a manual `Refresh` action.
-- Wired chip click behavior to open/toggle Codex popout:
-    - `BarRight.qml` now emits `codexRequested`.
-    - `BarScreen.qml` now toggles a pinned `codex` popout on click.
-    - Codex popout is also integrated into standard hover-sync flow for
-      continuity with other bar modules.
+- The Steam-specific compositor fallback described above was later moved out
+  of `StatusNotifierInteropAdapter.qml` into
+  `adapters/hyprland/HyprlandWindowActivationAdapter.qml` to preserve the
+  adapter boundary. See `Tray DBusMenu Surface + Boundary Correction`.
+
+### Tray Menu Icon Placeholder Policy (2026-04-25)
+
+- Generalized tray-menu icon rendering after Bluetooth menu exposed broken
+  placeholder icons:
+    - menu item icons now resolve theme icon names through
+      `Quickshell.iconPath(...)`.
+    - file/URL-like icon sources still pass through directly.
+    - unresolved icons reserve alignment space but render no image, avoiding
+      Qt's broken-image placeholder across all tray menus.
+- Scope:
+    - this is intentionally generic, not Bluetooth-specific.
+    - tray menu labels/actions are unchanged.
 
 Validation snapshot:
 
 - `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell format`
 - `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell lint`
 - `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell qmltest`
-- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell smoke`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell arch-check`
+
+### Tray DBusMenu Surface + Boundary Correction (2026-04-24)
+
+- Follow-up diagnosis confirmed the Steam tray item exposes a real DBusMenu:
+    - entries include Store, Library, Community, Friends, Settings,
+      Big Picture, SteamVR, and Exit Steam.
+    - direct `Activate`, `SecondaryActivate`, `ContextMenu`, Steam URI, and
+      direct DBusMenu action tests returned cleanly but did not map a Steam
+      window in the current Steam process state.
+    - `hyprctl dispatch exec "steam -foreground"` also did not produce a
+      Hyprland client, so the remaining Steam invisibility is not caused by
+      Quickshell or KDE tray ownership alone.
+- Implemented an in-shell tray menu surface:
+    - added `system/ui/primitives/TrayContextMenu.qml`.
+    - renders `SystemTrayItem.menu` via `QsMenuOpener`, including separators,
+      nested menu entry navigation, disabled rows, and click-to-trigger items.
+    - wired through `TrayStrip` and `TrayItem` so right click/menu-only paths
+      no longer depend on the tray item drawing its own menu.
+- Corrected architecture boundary from the earlier diagnostic pass:
+    - `StatusNotifierInteropAdapter.qml` is now only SNI/DBus interop plus
+      watcher reconciliation.
+    - compositor focus/launch behavior moved to
+      `system/adapters/hyprland/HyprlandWindowActivationAdapter.qml`.
+    - the Hyprland adapter uses `Process`, not `execDetached`, preserving the
+      repo rule that raw compositor commands live under `adapters/hyprland`
+      while process launching remains controlled.
+- UX behavior:
+    - Steam primary click now asks the Hyprland activation adapter to focus an
+      existing Steam client or try foreground launch, then shows the tray menu
+      so the click has visible feedback even when Steam ignores SNI activation.
+    - generic tray items keep standard activate/secondary/context behavior.
+- Harness feedback:
+    - `arch-check` caught the temporary raw `hyprctl` embedded in the
+      Quickshell adapter; this is a useful guardrail and should remain strict.
+    - fixed a false positive in launcher command icon metadata by avoiding raw
+      compositor-control spelling in non-Hyprland adapter code.
+
+Validation snapshot:
+
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell format`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell lint`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell qmltest`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell arch-check`
+- `dbus-send --session --print-reply --dest=org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.freedesktop.DBus.Properties.Get string:org.kde.StatusNotifierWatcher string:RegisteredStatusNotifierItems`
+
+### Tray Interop Deep-Dive (Steam behavior) (2026-04-22)
+
+- Per-session diagnosis confirmed:
+    - Steam tray item is present and resolvable in watcher list:
+      `:1.261/org/ayatana/NotificationItem/steam` (`Id=steam`).
+    - Direct DBus calls for `Activate`, `SecondaryActivate`,
+      `XAyatanaSecondaryActivate`, and `ContextMenu` all return success,
+      but may still produce no visible action in-session.
+    - Steam main-window state can remain mapped on a different workspace,
+      making SNI activation look like a no-op from current workspace.
+- Cross-shell comparison (local clones):
+    - Noctalia, `hyprland-shells-repo/shell`, and DankMaterialShell all
+      primarily rely on standard `activate()`/`secondaryActivate()` and menu
+      paths.
+    - none include a robust Steam-specific compositor focus fallback.
+- Adapter hardening:
+    - `system/adapters/quickshell/StatusNotifierInteropAdapter.qml` now:
+        - uses deterministic item resolution by watcher registration + item `Id`.
+        - applies method fallback chains:
+          `Activate -> SecondaryActivate -> XAyatanaSecondaryActivate`,
+          `SecondaryActivate -> XAyatanaSecondaryActivate -> Activate`,
+          `ContextMenu -> Activate -> SecondaryActivate`.
+        - adds Steam-specific fallback for primary activation paths:
+            1. focus existing Steam Hyprland client (including workspace switch)
+            2. if no Steam client exists, launch `steam://open/main`
+               (`steam` command, then `xdg-open` fallback).
+    - `system/ui/primitives/TrayItem.qml` context-menu path now invokes SNI
+      `ContextMenu` first and keeps `display(...)` as fallback.
+- External review synthesis:
+    - Codex and Claude CLI second opinions both converged on:
+      SNI method success does not guarantee user-visible focus/raise;
+      Steam often needs compositor-level focus/workspace reconciliation.
+
+Validation snapshot:
+
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell lint`
+- `make -C /home/rbw/repo/dotfiles-rbw/home/config/quickshell qmltest`
 - `/home/rbw/repo/dotfiles-rbw/home/config/quickshell/scripts/restart-quickshell.sh`

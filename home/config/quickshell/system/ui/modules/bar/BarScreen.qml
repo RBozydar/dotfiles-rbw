@@ -14,6 +14,9 @@ PanelWindow {
     required property var chromeBridge
     required property var workspaceBridge
     required property var notificationsBridge
+    required property var trayInteropAdapter
+    required property var windowActivationAdapter
+    property var keyboardLayoutAdapter: null
 
     readonly property var brightnessMonitor: {
         if (!root.chromeBridge || typeof root.chromeBridge.brightnessMonitorForScreen !== "function")
@@ -45,107 +48,72 @@ PanelWindow {
     }
 
     function anyPopoutTriggerHovered(): bool {
-        return centerCluster.weatherChip.hovered || centerCluster.clockChip.hovered || (rightCluster.mediaChip.visible && rightCluster.mediaChip.hovered) || (rightCluster.homeChip.visible && rightCluster.homeChip.hovered) || rightCluster.controlCenterHovered || rightCluster.resourcesChip.hovered || rightCluster.codexChip.hovered || rightCluster.notificationChip.hovered;
-    }
-
-    property bool codexPopoutPinned: false
-
-    function toggleCodexPopout(): void {
-        const target = rightCluster.codexChip;
-        if (!target || !target.visible)
-            return;
-
-        if (root.codexPopoutPinned && popoutState.currentName === "codex") {
-            root.codexPopoutPinned = false;
-            popoutState.hide();
-            closePopoutCheck.restart();
-            return;
-        }
-
-        root.codexPopoutPinned = true;
-        closePopoutCheck.stop();
-        popoutState.show("codex", target, codexPopupContent, 360);
-        if (root.chromeBridge && root.chromeBridge.codexUsageState)
-            root.chromeBridge.codexUsageState.refresh();
+        return centerCluster.weatherChip.hovered || centerCluster.clockChip.hovered || (rightCluster.mediaChip.visible && rightCluster.mediaChip.hovered) || (rightCluster.homeChip.visible && rightCluster.homeChip.hovered) || rightCluster.controlCenterHovered || rightCluster.resourcesChip.hovered || rightCluster.notificationChip.hovered;
     }
 
     function syncPopout(): void {
         if (root.shell.sessionOverlayOpen || root.shell.launcherOverlayOpen) {
-            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
-            popoutState.clearAll();
+            barPopoutState.clearAll();
             return;
         }
 
         if (centerCluster.weatherChip.hovered) {
-            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
-            popoutState.show("weather", centerCluster.weatherChip, weatherPopupContent, 1040);
+            barPopoutState.show("weather", centerCluster.weatherChip, weatherPopupContent, 1040);
             return;
         }
 
         if (centerCluster.clockChip.hovered) {
-            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
-            popoutState.show("calendar", centerCluster.clockChip, calendarPopupContent, 330);
+            barPopoutState.show("calendar", centerCluster.clockChip, calendarPopupContent, 330);
             return;
         }
 
         if (rightCluster.mediaChip.visible && rightCluster.mediaChip.hovered) {
-            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
-            popoutState.show("media", rightCluster.mediaChip, mediaPopupContent, 380);
+            barPopoutState.show("media", rightCluster.mediaChip, mediaPopupContent, 380);
             return;
         }
 
         if (rightCluster.homeChip.visible && rightCluster.homeChip.hovered) {
-            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
-            popoutState.show("home-assistant", rightCluster.homeChip, homeAssistantPopupContent, 360);
+            barPopoutState.show("home-assistant", rightCluster.homeChip, homeAssistantPopupContent, 360);
             return;
         }
 
         if (rightCluster.controlCenterHovered) {
-            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
-            popoutState.show("control-center", rightCluster.hoveredControlCenterTarget, controlCenterPopupContent, 344);
+            barPopoutState.show("control-center", rightCluster.hoveredControlCenterTarget, controlCenterPopupContent, 344);
             return;
         }
 
         if (rightCluster.resourcesChip.hovered) {
-            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
-            popoutState.show("resources", rightCluster.resourcesChip, resourcesPopupContent, 360);
-            return;
-        }
-
-        if (root.codexPopoutPinned || rightCluster.codexChip.hovered) {
-            closePopoutCheck.stop();
-            popoutState.show("codex", rightCluster.codexChip, codexPopupContent, 360);
+            barPopoutState.show("resources", rightCluster.resourcesChip, resourcesPopupContent, 360);
             return;
         }
 
         if (rightCluster.notificationChip.hovered) {
-            root.codexPopoutPinned = false;
             closePopoutCheck.stop();
-            popoutState.show("notifications", rightCluster.notificationChip, notificationsPopupContent, 420);
+            barPopoutState.show("notifications", rightCluster.notificationChip, notificationsPopupContent, 420);
             return;
         }
 
-        if (popoutState.popupHovered)
+        if (barPopoutState.popupHovered)
             closePopoutCheck.stop();
         else
             closePopoutCheck.restart();
     }
 
     SystemClock {
-        id: clock
+        id: barClock
 
         precision: SystemClock.Seconds
     }
 
     BarUi.BarPopoutState {
-        id: popoutState
+        id: barPopoutState
     }
 
     Timer {
@@ -154,8 +122,8 @@ PanelWindow {
         interval: 180
         repeat: false
         onTriggered: {
-            if (!root.anyPopoutTriggerHovered() && !popoutState.popupHovered)
-                popoutState.hide();
+            if (!root.anyPopoutTriggerHovered() && !barPopoutState.popupHovered)
+                barPopoutState.hide();
         }
     }
 
@@ -177,7 +145,7 @@ PanelWindow {
             anchors.rightMargin: Theme.padding
 
             BarUi.BarPresentationModel {
-                id: presentationModel
+                id: barPresentationModel
 
                 bridge: root.workspaceBridge
                 screen: root.screen
@@ -188,14 +156,14 @@ PanelWindow {
 
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                presentationModel: presentationModel
+                presentationModel: barPresentationModel
             }
 
             BarUi.BarCenter {
                 id: centerCluster
 
                 anchors.centerIn: parent
-                clock: clock
+                clock: barClock
                 chromeBridge: root.chromeBridge
             }
 
@@ -210,6 +178,9 @@ PanelWindow {
                 brightnessMonitor: root.brightnessMonitor
                 runCommand: root.runCommand
                 notificationsBridge: root.notificationsBridge
+                trayInteropAdapter: root.trayInteropAdapter
+                windowActivationAdapter: root.windowActivationAdapter
+                keyboardLayoutAdapter: root.keyboardLayoutAdapter
             }
 
             Component {
@@ -232,7 +203,7 @@ PanelWindow {
                 id: calendarPopupContent
 
                 BarPopouts.CalendarPopout {
-                    clock: clock
+                    clock: barClock
                 }
             }
 
@@ -270,14 +241,6 @@ PanelWindow {
                 BarPopouts.ResourcesPopout {
                     chromeBridge: root.chromeBridge
                     onOpenRequested: root.runCommand(["ghostty", "-e", "btop"])
-                }
-            }
-
-            Component {
-                id: codexPopupContent
-
-                BarPopouts.CodexUsagePopout {
-                    chromeBridge: root.chromeBridge
                 }
             }
 
@@ -348,22 +311,6 @@ PanelWindow {
             }
 
             Connections {
-                target: rightCluster.codexChip
-
-                function onHoveredChanged(): void {
-                    root.syncPopout();
-                }
-            }
-
-            Connections {
-                target: rightCluster
-
-                function onCodexRequested(): void {
-                    root.toggleCodexPopout();
-                }
-            }
-
-            Connections {
                 target: rightCluster.notificationChip
 
                 function onHoveredChanged(): void {
@@ -372,7 +319,7 @@ PanelWindow {
             }
 
             Connections {
-                target: popoutState
+                target: barPopoutState
 
                 function onPopupHoveredChanged(): void {
                     root.syncPopout();
@@ -384,14 +331,14 @@ PanelWindow {
 
                 function onSessionOverlayOpenChanged(): void {
                     if (root.shell.sessionOverlayOpen || root.shell.launcherOverlayOpen)
-                        popoutState.clearAll();
+                        barPopoutState.clearAll();
                     else
                         root.syncPopout();
                 }
 
                 function onLauncherOverlayOpenChanged(): void {
                     if (root.shell.sessionOverlayOpen || root.shell.launcherOverlayOpen)
-                        popoutState.clearAll();
+                        barPopoutState.clearAll();
                     else
                         root.syncPopout();
                 }
@@ -403,7 +350,7 @@ PanelWindow {
         id: popoutSurface
 
         screen: root.screen
-        popoutState: popoutState
+        popoutState: barPopoutState
         surfaceEnabled: !root.shell.sessionOverlayOpen && !root.shell.launcherOverlayOpen
     }
 }

@@ -34,9 +34,9 @@ Variants {
             },
             {
                 title: "Logout",
-                detail: "systemctl --user exit",
+                detail: "uwsm stop",
                 accent: Theme.tertiary,
-                command: ["systemctl", "--user", "exit"]
+                command: ["uwsm", "stop"]
             },
             {
                 title: "Reboot",
