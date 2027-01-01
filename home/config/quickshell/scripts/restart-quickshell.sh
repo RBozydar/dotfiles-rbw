@@ -8,20 +8,15 @@ runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 hypr_dir="$runtime_dir/hypr"
 
 resolve_signature() {
-	if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -S "$hypr_dir/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock" ]; then
-		printf '%s\n' "$HYPRLAND_INSTANCE_SIGNATURE"
-		return
-	fi
-
 	newest=
-	for path in "$hypr_dir"/*; do
-		[ -S "$path/.socket.sock" ] || continue
+	for path in "$hypr_dir"/*/.socket.sock; do
+		[ -S "$path" ] || continue
 		if [ -z "$newest" ] || [ "$path" -nt "$newest" ]; then
 			newest=$path
 		fi
 	done
 	[ -n "$newest" ] || return 1
-	basename "$newest"
+	basename "$(dirname "$newest")"
 }
 
 hypr_config_provider() {

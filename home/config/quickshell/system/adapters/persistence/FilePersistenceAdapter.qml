@@ -43,6 +43,7 @@ Scope {
     FileView {
         id: configFile
         path: root.configPath
+        blockLoading: true
         blockWrites: false
         watchChanges: true
         atomicWrites: true
@@ -51,6 +52,7 @@ Scope {
     FileView {
         id: stateFile
         path: root.statePath
+        blockLoading: true
         blockWrites: false
         watchChanges: true
         atomicWrites: true
@@ -59,6 +61,7 @@ Scope {
     FileView {
         id: configBackupFile
         path: root.configBackupPath
+        blockLoading: true
         blockWrites: false
         watchChanges: true
         atomicWrites: true
@@ -67,6 +70,7 @@ Scope {
     FileView {
         id: stateBackupFile
         path: root.stateBackupPath
+        blockLoading: true
         blockWrites: false
         watchChanges: true
         atomicWrites: true
@@ -75,6 +79,7 @@ Scope {
     FileView {
         id: metadataFile
         path: root.metadataPath
+        blockLoading: true
         blockWrites: false
         watchChanges: true
         atomicWrites: true
@@ -171,7 +176,7 @@ Scope {
     }
 
     function parseMetadataDocument(): var {
-        const parsed = parseDocument(metadataFile.text);
+        const parsed = parseDocument(metadataFile.text());
         if (!parsed || typeof parsed !== "object")
             return null;
 
@@ -254,13 +259,13 @@ Scope {
     }
 
     function backupCurrentDocuments(): void {
-        const parsedConfig = parseDocument(configFile.text);
+        const parsedConfig = parseDocument(configFile.text());
         if (parsedConfig) {
             configBackupFile.setText(serializeDocument(parsedConfig));
             configBackupFile.waitForJob();
         }
 
-        const parsedState = parseDocument(stateFile.text);
+        const parsedState = parseDocument(stateFile.text());
         if (parsedState) {
             stateBackupFile.setText(serializeDocument(parsedState));
             stateBackupFile.waitForJob();
@@ -271,8 +276,8 @@ Scope {
         if (!isDomainSupported(key))
             return null;
 
-        const configRead = readMigratedDocumentWithRecovery(configFile.text, configBackupFile.text, SettingsFileMigrations.migrateSettingsConfigDocument, "settings.config");
-        const stateRead = readMigratedDocumentWithRecovery(stateFile.text, stateBackupFile.text, SettingsFileMigrations.migrateSettingsStateDocument, "settings.state");
+        const configRead = readMigratedDocumentWithRecovery(configFile.text(), configBackupFile.text(), SettingsFileMigrations.migrateSettingsConfigDocument, "settings.config");
+        const stateRead = readMigratedDocumentWithRecovery(stateFile.text(), stateBackupFile.text(), SettingsFileMigrations.migrateSettingsStateDocument, "settings.state");
 
         if (!configRead.document && !stateRead.document)
             return null;
@@ -412,7 +417,7 @@ Scope {
     function readConfig(key): var {
         if (!isDomainSupported(key))
             return null;
-        const parsed = parseDocument(configFile.text);
+        const parsed = parseDocument(configFile.text());
         if (!parsed)
             return null;
         return SettingsFileMigrations.migrateSettingsConfigDocument(parsed);
@@ -421,7 +426,7 @@ Scope {
     function readState(key): var {
         if (!isDomainSupported(key))
             return null;
-        const parsed = parseDocument(stateFile.text);
+        const parsed = parseDocument(stateFile.text());
         if (!parsed)
             return null;
         return SettingsFileMigrations.migrateSettingsStateDocument(parsed);

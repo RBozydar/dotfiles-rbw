@@ -41,8 +41,10 @@ printf '%s\n' "[5/8] tests"
 "$script_dir/python-check.sh"
 "$script_dir/qml-test.sh"
 sh "$script_dir/../tests/tray-invoke.sh"
+sh "$script_dir/../tests/restart-quickshell.sh"
 if command -v qs >/dev/null 2>&1; then
 	sh "$script_dir/../tests/fx-cache.sh"
+	sh "$script_dir/../tests/file-persistence.sh"
 fi
 
 printf '%s\n' "[6/8] smoke"
